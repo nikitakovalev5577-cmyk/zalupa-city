@@ -1,4 +1,4 @@
-/* Zalupa City — game logic: state, camera, input, UI, autosave, loop. */
+/* Zalupa City — game logic: state, camera, input, UI, economy, autosave, loop. */
 'use strict';
 
 (function () {
@@ -6,6 +6,7 @@
   const N = CONFIG.mapSize;
   const WORLD = N * T;
   const Sprites = window.Sprites;
+  const SYNERGY_KEYS = Object.keys(SYNERGY);
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
@@ -16,18 +17,23 @@
     money: CONFIG.startMoney,
     tiles: new Array(N * N).fill(null),
   };
+  let stats = { income: 0, upkeep: 0, pop: 0, net: 0, perCell: {} };
   let selected = null;       // building id | 'demolish' | null
+  let activeCategory = CATEGORIES[0].id;
   let hover = null;          // { gx, gy } for the mouse cursor
   let saveTimer = null;
   let savedTimer = null;
   let toastTimer = null;
   let lastTick = 0;
+  let brokeWarned = false;
 
   const moneyEl = document.getElementById('money-value');
   const popEl = document.getElementById('pop-value');
+  const incomeEl = document.getElementById('income-value');
   const saveEl = document.getElementById('save-status');
   const toastEl = document.getElementById('toast');
   const barEl = document.getElementById('build-bar');
+  const tabsEl = document.getElementById('build-tabs');
   const hintEl = document.getElementById('build-hint');
 
   /* ---------------- helpers ---------------- */
@@ -44,27 +50,101 @@
     return gx >= 0 && gy >= 0 && gx < N && gy < N;
   }
 
-  function population() {
-    let p = 0;
-    for (let i = 0; i < state.tiles.length; i++) {
-      const t = state.tiles[i];
-      if (t && BUILDINGS[t]) p += BUILDINGS[t].pop;
-    }
-    return p;
+  function cleanTile(t) {
+    return t && BUILDINGS[t] ? t : null;
   }
 
-  function income() {
-    let s = 0;
+  /* ---------------- economy ---------------- */
+
+  // Is there a tile of the given building type within Chebyshev radius r?
+  function nearHas(type, x, y, r) {
+    const x0 = Math.max(0, x - r);
+    const x1 = Math.min(N - 1, x + r);
+    const y0 = Math.max(0, y - r);
+    const y1 = Math.min(N - 1, y + r);
+    for (let yy = y0; yy <= y1; yy++) {
+      const row = yy * N;
+      for (let xx = x0; xx <= x1; xx++) {
+        if (state.tiles[row + xx] === type) return true;
+      }
+    }
+    return false;
+  }
+
+  function hasIncomeBonus(key, type, x, y) {
+    const s = SYNERGY[key];
+    return !!(s && s.incomeMult && s.targets.indexOf(type) >= 0 && nearHas(key, x, y, s.radius));
+  }
+
+  // Computes income, upkeep, population and per-cell details for the whole city.
+  function computeStats() {
+    const list = [];
     for (let i = 0; i < state.tiles.length; i++) {
       const t = state.tiles[i];
-      if (t && BUILDINGS[t]) s += BUILDINGS[t].income;
+      if (!t || !BUILDINGS[t]) continue;
+      const x = i % N;
+      list.push({ i: i, x: x, y: (i - x) / N, t: t });
     }
-    return s;
+
+    // pass 1: population (hospital boosts nearby housing)
+    const popAt = new Array(state.tiles.length).fill(0);
+    for (let k = 0; k < list.length; k++) {
+      const b = list[k];
+      const def = BUILDINGS[b.t];
+      let pop = def.pop || 0;
+      if (pop && SYNERGY.hospital.targets.indexOf(b.t) >= 0 && nearHas('hospital', b.x, b.y, SYNERGY.hospital.radius)) {
+        pop = Math.round(pop * SYNERGY.hospital.popMult);
+      }
+      b.pop = pop;
+      if (pop) popAt[b.i] = pop;
+    }
+
+    // pass 2: income and upkeep (synergy bonuses, cafe depends on nearby people)
+    let income = 0;
+    let upkeep = 0;
+    let pop = 0;
+    const perCell = {};
+    for (let k = 0; k < list.length; k++) {
+      const b = list[k];
+      const def = BUILDINGS[b.t];
+      let inc = def.income || 0;
+
+      if (def.cafePop) {
+        const cp = def.cafePop;
+        let nearby = 0;
+        const x0 = Math.max(0, b.x - cp.radius);
+        const x1 = Math.min(N - 1, b.x + cp.radius);
+        const y0 = Math.max(0, b.y - cp.radius);
+        const y1 = Math.min(N - 1, b.y + cp.radius);
+        for (let yy = y0; yy <= y1; yy++) {
+          const row = yy * N;
+          for (let xx = x0; xx <= x1; xx++) nearby += popAt[row + xx];
+        }
+        inc += Math.min(cp.max, Math.floor(nearby / cp.perPop));
+      }
+
+      for (let s = 0; s < SYNERGY_KEYS.length; s++) {
+        const key = SYNERGY_KEYS[s];
+        if (hasIncomeBonus(key, b.t, b.x, b.y)) inc *= SYNERGY[key].incomeMult;
+      }
+
+      inc = Math.round(inc);
+      const up = def.upkeep || 0;
+      income += inc;
+      upkeep += up;
+      pop += b.pop;
+      perCell[b.i] = { income: inc, upkeep: up, pop: b.pop };
+    }
+
+    return { income: income, upkeep: upkeep, pop: pop, net: income - upkeep, perCell: perCell };
   }
 
   function updateHUD() {
     moneyEl.textContent = state.money.toLocaleString('ru-RU');
-    popEl.textContent = population().toLocaleString('ru-RU');
+    popEl.textContent = stats.pop.toLocaleString('ru-RU');
+    incomeEl.textContent = (stats.net > 0 ? '+' : '') + stats.net.toLocaleString('ru-RU');
+    incomeEl.classList.toggle('neg', stats.net < 0);
+    incomeEl.classList.toggle('pos', stats.net > 0);
     const cards = barEl.querySelectorAll('.build-card');
     cards.forEach(function (card) {
       const id = card.dataset.tool;
@@ -78,14 +158,32 @@
     barEl.querySelectorAll('.build-card').forEach(function (c) {
       c.classList.toggle('selected', c.dataset.tool === selected);
     });
+    tabsEl.querySelectorAll('.build-tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.cat === activeCategory);
+    });
     canvas.style.cursor = selected ? 'crosshair' : 'grab';
     if (selected === 'demolish') hintEl.textContent = DEMOLISH_DESC;
     else if (selected && BUILDINGS[selected]) hintEl.textContent = BUILDINGS[selected].desc;
     else hintEl.textContent = DEFAULT_HINT;
   }
 
+  function categoryOf(id) {
+    for (let i = 0; i < CATEGORIES.length; i++) {
+      if (CATEGORIES[i].buildings.indexOf(id) >= 0) return CATEGORIES[i].id;
+    }
+    return null;
+  }
+
   function selectTool(id) {
     selected = selected === id ? null : id;
+    if (selected) {
+      const cat = categoryOf(selected);
+      if (cat && cat !== activeCategory) {
+        activeCategory = cat;
+        buildCards();
+        updateHUD();
+      }
+    }
     applySelection();
   }
 
@@ -100,7 +198,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       toastEl.classList.remove('show');
-    }, 1500);
+    }, 1800);
   }
 
   function flashSaved() {
@@ -204,8 +302,20 @@
   /* ---------------- actions ---------------- */
 
   function changed() {
+    stats = computeStats();
+    GameRenderer.invalidate();
     updateHUD();
     scheduleSave();
+  }
+
+  function describeCell(cell, current) {
+    const b = BUILDINGS[current];
+    const info = stats.perCell[cell];
+    if (!b || !info) return b ? b.name : '';
+    let msg = b.name + ': +' + info.income + ' дохода';
+    if (info.upkeep) msg += ', -' + info.upkeep + ' на содержание';
+    if (info.pop) msg += ', жителей ' + info.pop;
+    return msg + ' за 5 сек';
   }
 
   function handleMapTap(sx, sy) {
@@ -214,13 +324,14 @@
     const gy = Math.floor(p.y / T);
     if (!inBounds(gx, gy)) return;
 
-    if (!selected) {
-      showToast(DEFAULT_HINT);
-      return;
-    }
-
     const cell = idx(gx, gy);
     const current = state.tiles[cell];
+
+    if (!selected) {
+      if (current) showToast(describeCell(cell, current));
+      else showToast(DEFAULT_HINT);
+      return;
+    }
 
     if (selected === 'demolish') {
       if (!current) {
@@ -417,8 +528,9 @@
       clearTool();
     } else if (k === '0') {
       selectTool('demolish');
-    } else if (k >= '1' && k <= String(BUILD_ORDER.length)) {
-      selectTool(BUILD_ORDER[Number(k) - 1]);
+    } else if (k >= '1' && k <= '9') {
+      const id = BUILD_ORDER[Number(k) - 1];
+      if (id) selectTool(id);
     } else if (k === '+' || k === '=') {
       setZoomAt(view.w / 2, view.h / 2, camera.zoom * 1.25);
     } else if (k === '-' || k === '_') {
@@ -474,13 +586,39 @@
     barEl.appendChild(card);
   }
 
+  function buildTabs() {
+    tabsEl.innerHTML = '';
+    CATEGORIES.forEach(function (c) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'build-tab';
+      tab.dataset.cat = c.id;
+      tab.textContent = c.name;
+      tab.addEventListener('click', function () {
+        if (activeCategory === c.id) return;
+        activeCategory = c.id;
+        buildCards();
+        updateHUD();
+        applySelection();
+      });
+      tabsEl.appendChild(tab);
+    });
+  }
+
   function buildCards() {
-    BUILD_ORDER.forEach(function (id) {
+    barEl.innerHTML = '';
+    barEl.scrollLeft = 0;
+    const cat = CATEGORIES.filter(function (c) { return c.id === activeCategory; })[0] || CATEGORIES[0];
+    cat.buildings.forEach(function (id) {
+      if (id === 'demolish') {
+        addCard('demolish', 'Снести', '50%', Sprites.icons.bulldozer, null);
+        return;
+      }
       const b = BUILDINGS[id];
+      if (!b) return;
       const sprite = id === 'road' ? Sprites.icons.road : Sprites.buildings[id];
       addCard(id, b.name, '', sprite, b.cost);
     });
-    addCard('demolish', 'Снести', '50%', Sprites.icons.bulldozer, null);
   }
 
   function drawIcon(id, sprite) {
@@ -495,7 +633,8 @@
 
   async function saveNow() {
     const ok = await GameStorage.save({
-      version: 1,
+      version: CONFIG.saveVersion,
+      mapSize: N,
       money: state.money,
       tiles: state.tiles,
     });
@@ -518,17 +657,54 @@
     }
   });
 
+  function loadSave(saved) {
+    if (!saved || !Number.isFinite(saved.money) || !Array.isArray(saved.tiles)) return false;
+
+    const oldSize = CONFIG.legacyMapSize;
+    if (saved.version === 1 && saved.tiles.length === oldSize * oldSize) {
+      // Old 30x30 save: place the city in the middle of the new map.
+      const merged = new Array(N * N).fill(null);
+      const off = Math.floor((N - oldSize) / 2);
+      for (let y = 0; y < oldSize; y++) {
+        for (let x = 0; x < oldSize; x++) {
+          merged[(y + off) * N + (x + off)] = cleanTile(saved.tiles[y * oldSize + x]);
+        }
+      }
+      state.tiles = merged;
+      state.money = Math.max(0, Math.floor(saved.money));
+      return true;
+    }
+
+    if (saved.tiles.length === N * N &&
+        (saved.version === CONFIG.saveVersion || (saved.mapSize === N && Number.isFinite(saved.version)))) {
+      state.tiles = saved.tiles.map(cleanTile);
+      state.money = Math.max(0, Math.floor(saved.money));
+      return true;
+    }
+    return false;
+  }
+
   /* ---------------- main loop ---------------- */
 
   function loop(now) {
     if (now - lastTick >= CONFIG.incomeIntervalMs) {
-      const inc = income();
-      if (inc > 0) {
-        state.money += inc;
+      lastTick = now;
+      const net = stats.net;
+      if (net !== 0) {
+        const next = state.money + net;
+        if (next < 0) {
+          state.money = 0;
+          if (!brokeWarned) {
+            brokeWarned = true;
+            showToast('Не хватает денег на содержание');
+          }
+        } else {
+          state.money = next;
+          brokeWarned = false;
+        }
         updateHUD();
         scheduleSave();
       }
-      lastTick = now;
     }
     GameRenderer.draw(ctx, view, state, camera, hover, selected, now);
     requestAnimationFrame(loop);
@@ -539,6 +715,8 @@
   async function init() {
     drawIcon('icon-money', Sprites.icons.money);
     drawIcon('icon-pop', Sprites.icons.person);
+    drawIcon('icon-income', Sprites.icons.income);
+    buildTabs();
     buildCards();
 
     resize();
@@ -549,19 +727,10 @@
     fitCamera();
 
     const saved = await GameStorage.load();
-    if (
-      saved &&
-      saved.version === 1 &&
-      Array.isArray(saved.tiles) &&
-      saved.tiles.length === N * N &&
-      Number.isFinite(saved.money)
-    ) {
-      state.money = Math.max(0, Math.floor(saved.money));
-      state.tiles = saved.tiles.map(function (t) {
-        return t && BUILDINGS[t] ? t : null;
-      });
-    }
+    loadSave(saved);
 
+    stats = computeStats();
+    GameRenderer.invalidate();
     updateHUD();
     applySelection();
     lastTick = performance.now();
