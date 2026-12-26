@@ -29,6 +29,45 @@ const CONFIG = {
   housingTaxNeedsWorkers: true,
 };
 
+// Living city: pedestrians and cars are visual only. They read the city
+// population and roads, never change income, and their positions are not saved.
+const LIFE = {
+  // Pedestrians: walkers per resident, per-home limit, hard limits and speeds.
+  pedsPerResident: 0.5,
+  pedHomeCap: { house: 4, apartment: 10 },
+  pedMax: 40,                // hard limit on a full-quality device
+  pedMaxLite: 14,            // hard limit in the automatic lite mode
+  pedSpeed: [20, 30],        // pixels per second
+  pedVisitMs: [1200, 4200],  // how long a walker stays at a destination
+  pedSpawnMs: [0, 2600],     // first appearance delay after the city changes
+  pedViaChance: 0.32,        // chance of a small detour on the way
+  pedViaMin: 4,              // detour path length limits, in cells
+  pedViaMax: 22,
+  // Cars: one is added per this many residents and per this many workers.
+  residentsPerCar: 12,
+  workersPerCar: 16,
+  carMinPop: 4,              // no cars in a city with fewer residents
+  carMax: 16,
+  carMaxLite: 6,
+  carSpeed: [42, 62],        // pixels per second
+  carLaneOffset: 5,          // pixels from the road center line (right-hand traffic)
+  carSpawnMs: [200, 2200],   // appearance delay of a new car
+  carMaxWaitMs: 4000,        // a car stuck in a full road loop leaves the road
+  // Density setting: multiplier for the number of walkers and cars.
+  density: { low: 0.5, normal: 1, high: 1.75 },
+  // Automatic performance mode.
+  liteDensityFactor: 0.75,   // object count multiplier in lite mode
+  liteUpdateHz: 24,          // simulation update rate in lite mode
+  liteMaxSide: 640,          // screen side (px) that marks a phone or small screen
+  degradeMinFps: 26,         // below this FPS the object limit is lowered
+  recoverMinFps: 48,         // above this FPS the object limit is raised back
+  minPerfScale: 0.4,         // lowest automatic limit multiplier
+  perfWindowMs: 1500,        // FPS measuring window
+  perfRecoverWindows: 4,     // good windows needed before raising the limit
+  maxPathCells: 90,          // longest walk path in cells
+  settingsKey: 'zalupa-city-life-v1',
+};
+
 // level: the city level that unlocks the building.
 // xp: XP for building it on a cell for the first time (no XP for rebuild on the same cell).
 const BUILDINGS = {
