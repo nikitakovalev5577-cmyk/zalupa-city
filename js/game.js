@@ -7,6 +7,8 @@
   const WORLD = N * T;
   const Sprites = window.Sprites;
   const SYNERGY_KEYS = Object.keys(SYNERGY);
+  const P = CONFIG.plotSize;                 // cells per side of one land plot
+  const PN = Math.max(1, Math.round(N / P)); // plots per side of the map
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
@@ -16,6 +18,7 @@
   let state = {
     money: CONFIG.startMoney,
     tiles: new Array(N * N).fill(null),
+    owned: defaultOwned(),
   };
   let stats = { income: 0, upkeep: 0, pop: 0, net: 0, perCell: {} };
   let selected = null;       // building id | 'demolish' | null
@@ -35,6 +38,10 @@
   const barEl = document.getElementById('build-bar');
   const tabsEl = document.getElementById('build-tabs');
   const hintEl = document.getElementById('build-hint');
+  const expandInfoEl = document.getElementById('expand-info');
+  const landOwnedEl = document.getElementById('land-owned');
+  const landTotalEl = document.getElementById('land-total');
+  const landNextEl = document.getElementById('land-next');
 
   /* ---------------- helpers ---------------- */
 
@@ -52,6 +59,45 @@
 
   function cleanTile(t) {
     return t && BUILDINGS[t] ? t : null;
+  }
+
+  /* ---------------- territory ---------------- */
+
+  // Starting territory: the central block of plots.
+  function defaultOwned() {
+    const arr = new Array(PN * PN).fill(0);
+    const c = Math.floor(PN / 2);
+    const r = Math.floor(CONFIG.landStartPlots / 2);
+    for (let py = c - r; py <= c + r; py++) {
+      for (let px = c - r; px <= c + r; px++) arr[py * PN + px] = 1;
+    }
+    return arr;
+  }
+
+  function plotOwned(px, py) {
+    return px >= 0 && py >= 0 && px < PN && py < PN && state.owned[py * PN + px] === 1;
+  }
+
+  function cellOwned(gx, gy) {
+    return plotOwned(Math.floor(gx / P), Math.floor(gy / P));
+  }
+
+  function ownedCount() {
+    let c = 0;
+    for (let i = 0; i < state.owned.length; i++) if (state.owned[i]) c++;
+    return c;
+  }
+
+  // A locked plot can be bought only if it touches owned land by a side.
+  function plotCanBuy(px, py) {
+    if (px < 0 || py < 0 || px >= PN || py >= PN) return false;
+    if (plotOwned(px, py)) return false;
+    return plotOwned(px - 1, py) || plotOwned(px + 1, py) ||
+      plotOwned(px, py - 1) || plotOwned(px, py + 1);
+  }
+
+  function nextPlotPrice() {
+    return landPrice(ownedCount());
   }
 
   /* ---------------- economy ---------------- */
@@ -145,9 +191,24 @@
     incomeEl.textContent = (stats.net > 0 ? '+' : '') + stats.net.toLocaleString('ru-RU');
     incomeEl.classList.toggle('neg', stats.net < 0);
     incomeEl.classList.toggle('pos', stats.net > 0);
+
+    // territory info in the panel
+    const price = nextPlotPrice();
+    if (landOwnedEl) landOwnedEl.textContent = String(ownedCount());
+    if (landTotalEl) landTotalEl.textContent = String(PN * PN);
+    if (landNextEl) landNextEl.textContent = String(price);
+    if (expandInfoEl) expandInfoEl.classList.toggle('show', activeCategory === 'land');
+    document.getElementById('game-root').classList.toggle('land-tab', activeCategory === 'land');
+
     const cards = barEl.querySelectorAll('.build-card');
     cards.forEach(function (card) {
       const id = card.dataset.tool;
+      if (id === 'expand') {
+        const num = card.querySelector('.cost-num');
+        if (num) num.textContent = String(price);
+        card.classList.toggle('disabled', state.money < price);
+        return;
+      }
       if (id === 'demolish') return;
       const b = BUILDINGS[id];
       if (b) card.classList.toggle('disabled', state.money < b.cost);
@@ -162,8 +223,10 @@
       t.classList.toggle('active', t.dataset.cat === activeCategory);
     });
     canvas.style.cursor = selected ? 'crosshair' : 'grab';
-    if (selected === 'demolish') hintEl.textContent = DEMOLISH_DESC;
+    if (selected === 'expand') hintEl.textContent = EXPAND_DESC;
+    else if (selected === 'demolish') hintEl.textContent = DEMOLISH_DESC;
     else if (selected && BUILDINGS[selected]) hintEl.textContent = BUILDINGS[selected].desc;
+    else if (activeCategory === 'land') hintEl.textContent = EARTH_HINT;
     else hintEl.textContent = DEFAULT_HINT;
   }
 
@@ -326,10 +389,44 @@
 
     const cell = idx(gx, gy);
     const current = state.tiles[cell];
+    const open = cellOwned(gx, gy);
 
     if (!selected) {
-      if (current) showToast(describeCell(cell, current));
+      if (!open) showToast('Закрытая территория. Откройте вкладку «Земля»');
+      else if (current) showToast(describeCell(cell, current));
       else showToast(DEFAULT_HINT);
+      return;
+    }
+
+    if (selected === 'expand') {
+      const px = Math.floor(gx / P);
+      const py = Math.floor(gy / P);
+      if (plotOwned(px, py)) {
+        GameRenderer.flash(px, py, false);
+        showToast('Этот участок уже открыт');
+        return;
+      }
+      if (!plotCanBuy(px, py)) {
+        GameRenderer.flash(px, py, false);
+        showToast('Участок не граничит с вашей территорией');
+        return;
+      }
+      const price = nextPlotPrice();
+      if (state.money < price) {
+        GameRenderer.flash(px, py, false);
+        showToast('Недостаточно денег: нужно ' + price);
+        return;
+      }
+      state.owned[py * PN + px] = 1;
+      state.money -= price;
+      GameRenderer.unlock(px, py);
+      showToast('Участок открыт! (-' + price + ')');
+      changed();
+      return;
+    }
+
+    if (!open) {
+      showToast('Закрытая территория: сначала купите участок');
       return;
     }
 
@@ -526,6 +623,8 @@
 
     if (k === 'Escape') {
       clearTool();
+    } else if (k === 'e' || k === 'E' || k === 'у' || k === 'У') {
+      selectTool('expand');
     } else if (k === '0') {
       selectTool('demolish');
     } else if (k >= '1' && k <= '9') {
@@ -572,6 +671,7 @@
       icc.drawImage(Sprites.icons.money, 0, 0);
       cost.appendChild(ic);
       const p = document.createElement('span');
+      p.className = 'cost-num';
       p.textContent = String(price);
       cost.appendChild(p);
     } else {
@@ -614,6 +714,10 @@
         addCard('demolish', 'Снести', '50%', Sprites.icons.bulldozer, null);
         return;
       }
+      if (id === 'expand') {
+        addCard('expand', 'Расширить территорию', '', Sprites.icons.land, nextPlotPrice());
+        return;
+      }
       const b = BUILDINGS[id];
       if (!b) return;
       const sprite = id === 'road' ? Sprites.icons.road : Sprites.buildings[id];
@@ -637,6 +741,7 @@
       mapSize: N,
       money: state.money,
       tiles: state.tiles,
+      owned: state.owned,
     });
     if (ok) flashSaved();
   }
@@ -657,6 +762,37 @@
     }
   });
 
+  // Builds the owned-plot list for an old save that has no land data:
+  // the starting block is open, and every plot with a building is open too,
+  // so no existing city or building is ever lost.
+  function ownedFromTiles() {
+    const arr = defaultOwned();
+    for (let i = 0; i < state.tiles.length; i++) {
+      if (!state.tiles[i]) continue;
+      const x = i % N;
+      const y = (i - x) / N;
+      arr[Math.floor(y / P) * PN + Math.floor(x / P)] = 1;
+    }
+    return arr;
+  }
+
+  function applyOwned(saved) {
+    let arr = null;
+    if (saved && Array.isArray(saved.owned) && saved.owned.length === PN * PN) {
+      arr = saved.owned.map(function (v) { return v ? 1 : 0; });
+    } else {
+      arr = defaultOwned();
+    }
+    state.owned = arr;
+    // Safety net: a plot that already holds a building is always open.
+    for (let i = 0; i < state.tiles.length; i++) {
+      if (!state.tiles[i]) continue;
+      const x = i % N;
+      const y = (i - x) / N;
+      state.owned[Math.floor(y / P) * PN + Math.floor(x / P)] = 1;
+    }
+  }
+
   function loadSave(saved) {
     if (!saved || !Number.isFinite(saved.money) || !Array.isArray(saved.tiles)) return false;
 
@@ -672,6 +808,7 @@
       }
       state.tiles = merged;
       state.money = Math.max(0, Math.floor(saved.money));
+      applyOwned(saved);
       return true;
     }
 
@@ -679,6 +816,7 @@
         (saved.version === CONFIG.saveVersion || (saved.mapSize === N && Number.isFinite(saved.version)))) {
       state.tiles = saved.tiles.map(cleanTile);
       state.money = Math.max(0, Math.floor(saved.money));
+      applyOwned(saved);
       return true;
     }
     return false;
