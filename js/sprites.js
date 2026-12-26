@@ -602,5 +602,32 @@ window.Sprites = (function () {
     R(x, 7, 10, 2, 1, '#2f7d43');
   });
 
+  /* ---------- Land plot icon (expand territory tool) ---------- */
+
+  S.icons.land = make(SIZE, function (x) {
+    // dark outer frame
+    R(x, 1, 5, 30, 24, '#1c2a17');
+    // grass slab
+    R(x, 3, 7, 26, 20, '#4f9146');
+    R(x, 3, 7, 26, 2, '#62a757');
+    R(x, 5, 12, 5, 2, '#3f7f39');
+    R(x, 20, 21, 6, 2, '#3f7f39');
+    R(x, 22, 13, 3, 2, '#75ba68');
+    R(x, 8, 23, 3, 1, '#3f7f39');
+    // gold dashed border (land for sale)
+    for (let i = 4; i < 26; i += 6) {
+      R(x, 1 + i, 5, 4, 2, '#f2c14e');
+      R(x, 1 + i, 27, 4, 2, '#f2c14e');
+      R(x, 1, 5 + i, 2, 4, '#f2c14e');
+      R(x, 29, 5 + i, 2, 4, '#f2c14e');
+    }
+    // plus sign
+    R(x, 14, 11, 4, 14, '#2a1c12');
+    R(x, 9, 16, 14, 4, '#2a1c12');
+    R(x, 15, 12, 2, 12, '#ffd97a');
+    R(x, 10, 17, 12, 2, '#ffd97a');
+    R(x, 15, 12, 1, 3, '#fff3c4');
+  });
+
   return S;
 })();
