@@ -771,6 +771,315 @@ touch-action: manipulation;
 transform: translateY(2px);
 box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), 0 2px 0 #0d0906;
 }
+.hud-icon-btn {
+position: relative;
+flex: none;
+display: flex;
+align-items: center;
+justify-content: center;
+width: 34px;
+height: 34px;
+padding: 0;
+background: #1a130e;
+border: 3px solid var(--ink);
+box-shadow: inset 0 0 0 2px var(--lvl-accent), 0 2px 0 rgba(0, 0, 0, 0.4);
+cursor: pointer;
+border-radius: 0;
+pointer-events: auto;
+touch-action: manipulation;
+}
+.hud-icon-btn:active {
+transform: translateY(1px);
+}
+.econ-alert {
+position: absolute;
+top: -5px;
+right: -5px;
+width: 10px;
+height: 10px;
+background: #ff6b4d;
+border: 2px solid #140f0b;
+box-shadow: 0 0 6px rgba(255, 107, 77, 0.8);
+animation: lvl-blink 1s steps(2) infinite;
+}
+.econ-alert[hidden] {
+display: none;
+}
+#money-value,
+#pop-value,
+#income-value {
+display: inline-block;
+}
+.bump {
+animation: px-bump 0.36s steps(4);
+}
+@keyframes px-bump {
+0% { transform: scale(1); }
+35% { transform: scale(1.18); }
+100% { transform: scale(1); }
+}
+.money-float {
+position: absolute;
+z-index: 9;
+transform: translateX(-50%);
+font-family: 'Press Start 2P', monospace;
+font-size: 10px;
+text-shadow: 2px 2px 0 #000;
+pointer-events: none;
+white-space: nowrap;
+animation: money-float 1.15s steps(8) forwards;
+}
+.money-float.pos {
+color: #9cf08f;
+}
+.money-float.neg {
+color: #ff9c8a;
+}
+@keyframes money-float {
+0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
+15% { transform: translate(-50%, 4px) scale(1.1); opacity: 1; }
+100% { transform: translate(-50%, 30px) scale(1); opacity: 0; }
+}
+.econ-panel {
+width: min(100%, 560px);
+}
+.econ-body {
+overflow-y: auto;
+padding: 10px;
+display: flex;
+flex-direction: column;
+gap: 8px;
+touch-action: pan-y;
+-webkit-overflow-scrolling: touch;
+user-select: text;
+scrollbar-width: thin;
+scrollbar-color: var(--gold-dark) #1a130e;
+}
+.econ-body::-webkit-scrollbar {
+width: 8px;
+}
+.econ-body::-webkit-scrollbar-track {
+background: #1a130e;
+}
+.econ-body::-webkit-scrollbar-thumb {
+background: var(--gold-dark);
+}
+.econ-net {
+padding: 8px 10px 9px;
+text-align: center;
+background: #1a130e;
+border: 3px solid #17110c;
+box-shadow: inset 0 0 0 2px #4a3626;
+}
+.econ-net.pos {
+box-shadow: inset 0 0 0 2px #3f8a4f, 0 0 12px rgba(127, 224, 143, 0.25);
+}
+.econ-net.neg {
+box-shadow: inset 0 0 0 2px #a84a3a, 0 0 12px rgba(255, 138, 107, 0.25);
+}
+.econ-net-label {
+font-family: 'Press Start 2P', monospace;
+font-size: 8px;
+letter-spacing: 1px;
+color: var(--muted);
+}
+.econ-net-val {
+display: inline-block;
+margin-top: 6px;
+font-family: 'Press Start 2P', monospace;
+font-size: 22px;
+line-height: 1.15;
+color: var(--gold-2);
+text-shadow: 2px 2px 0 #000;
+}
+.econ-net.pos .econ-net-val {
+color: #9cf08f;
+}
+.econ-net.neg .econ-net-val {
+color: #ff9c8a;
+}
+.econ-net-sub {
+margin-top: 6px;
+font-size: 14px;
+color: var(--muted);
+}
+.econ-grid {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 8px;
+}
+.econ-tile {
+min-width: 0;
+padding: 7px 8px 8px;
+background: #2a1e15;
+border: 3px solid #17110c;
+box-shadow: inset 0 0 0 2px #4a3626;
+}
+.econ-tile-top {
+display: flex;
+align-items: center;
+gap: 5px;
+}
+.econ-icon {
+width: 16px;
+height: 16px;
+image-rendering: pixelated;
+flex: none;
+}
+.econ-tile-label {
+font-size: 13px;
+font-weight: 700;
+line-height: 1.05;
+color: var(--muted);
+}
+.econ-tile-val {
+display: inline-block;
+margin-top: 3px;
+font-family: 'Press Start 2P', monospace;
+font-size: 16px;
+line-height: 1.2;
+color: var(--gold-2);
+text-shadow: 1px 1px 0 #000;
+}
+.econ-tile-sub {
+margin-top: 3px;
+font-size: 12px;
+line-height: 1.1;
+color: var(--muted);
+}
+.econ-tile.blue .econ-tile-val {
+color: #a9e8ff;
+}
+.econ-tile.green .econ-tile-val {
+color: #9cf08f;
+}
+.econ-tile.red .econ-tile-val {
+color: #ffb09c;
+}
+.econ-tile.ok .econ-tile-val {
+color: #9cf08f;
+}
+.econ-tile.warn {
+box-shadow: inset 0 0 0 2px #ff6b4d, 0 0 10px rgba(255, 107, 77, 0.3);
+}
+.econ-tile.warn .econ-tile-val {
+color: #ff8a6b;
+}
+.econ-jobs {
+padding: 8px 10px 9px;
+background: #2a1e15;
+border: 3px solid #17110c;
+box-shadow: inset 0 0 0 2px #4a3626;
+}
+.econ-jobs-head {
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 8px;
+font-size: 14px;
+font-weight: 700;
+color: var(--text);
+}
+.econ-jobs-head b {
+font-family: 'Press Start 2P', monospace;
+font-size: 9px;
+font-weight: 400;
+color: var(--gold-2);
+text-shadow: 1px 1px 0 #000;
+white-space: nowrap;
+}
+.econ-bar {
+margin-top: 6px;
+height: 14px;
+background: #120d09;
+border: 2px solid #0d0906;
+box-shadow: inset 0 0 0 1px #3a2b20;
+overflow: hidden;
+}
+#econ-bar-fill {
+width: 0%;
+height: 100%;
+background: linear-gradient(180deg, #a9f0a4, #5cc56e 55%, #4aa85c);
+transition: width 0.35s steps(8);
+}
+#econ-bar-fill.low {
+background: linear-gradient(180deg, #ffd09c, #ff9d4d 55%, #d97a2b);
+}
+.econ-note {
+margin-top: 6px;
+font-size: 13px;
+line-height: 1.25;
+color: var(--muted);
+}
+.econ-section-title {
+margin-top: 2px;
+font-family: 'Press Start 2P', monospace;
+font-size: 8px;
+letter-spacing: 1px;
+color: var(--lvl-accent2);
+text-shadow: 1px 1px 0 #000;
+}
+.econ-breakdown {
+display: flex;
+flex-direction: column;
+gap: 5px;
+}
+.econ-row {
+padding: 5px 8px 6px;
+background: #2a1e15;
+border: 2px solid #17110c;
+box-shadow: inset 0 0 0 2px #3c2c1f;
+}
+.econ-row-name {
+font-size: 14px;
+font-weight: 700;
+line-height: 1.1;
+color: var(--text);
+}
+.econ-row-count {
+font-family: 'Press Start 2P', monospace;
+font-size: 8px;
+font-weight: 400;
+color: var(--gold-2);
+}
+.econ-row-nums {
+margin-top: 3px;
+display: flex;
+flex-wrap: wrap;
+gap: 3px 10px;
+font-size: 12px;
+font-weight: 600;
+line-height: 1.2;
+}
+.er {
+white-space: nowrap;
+}
+.er-jobs,
+.er-pop {
+color: #a9e8ff;
+}
+.er-inc {
+color: #9cf08f;
+}
+.er-up {
+color: #ffb09c;
+}
+.er-net {
+color: var(--gold-2);
+font-weight: 700;
+}
+.er-net.pos {
+color: #9cf08f;
+}
+.er-net.neg {
+color: #ff8a6b;
+}
+.econ-empty {
+padding: 8px;
+font-size: 14px;
+color: var(--muted);
+text-align: center;
+}
 @media (max-width: 640px) {
 #hud {
 gap: 6px;
@@ -811,6 +1120,10 @@ min-width: 54px;
 .stat-icon {
 width: 18px;
 height: 18px;
+}
+.hud-icon-btn {
+width: 32px;
+height: 32px;
 }
 #build-panel {
 width: calc(100vw - 12px);
@@ -902,6 +1215,35 @@ min-width: 0;
 .stat-icon {
 width: 16px;
 height: 16px;
+}
+.hud-icon-btn {
+width: 28px;
+height: 28px;
+border-width: 2px;
+}
+.econ-grid {
+gap: 6px;
+}
+.econ-tile {
+padding: 6px 6px 7px;
+}
+.econ-tile-label {
+font-size: 12px;
+}
+.econ-tile-val {
+font-size: 13px;
+}
+.econ-net-val {
+font-size: 18px;
+}
+.econ-jobs-head {
+font-size: 13px;
+}
+.econ-jobs-head b {
+font-size: 8px;
+}
+.modal-title {
+font-size: 9px;
 }
 .build-tab {
 font-size: 12px;
