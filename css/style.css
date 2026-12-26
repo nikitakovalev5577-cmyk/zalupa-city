@@ -7,6 +7,9 @@
   --gold-dark: #a8781f;
   --text: #fdf3dd;
   --muted: #c9b48f;
+  --lvl-accent: #f2c14e;
+  --lvl-accent2: #ffe9a8;
+  --lvl-glow: rgba(242, 193, 78, 0.45);
 }
 
 * {
@@ -53,27 +56,143 @@ html, body {
   left: 0;
   right: 0;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 7px calc(12px + env(safe-area-inset-left));
   background: linear-gradient(180deg, rgba(26, 18, 12, 0.96), rgba(26, 18, 12, 0.84));
   border-bottom: 3px solid var(--ink);
-  box-shadow: 0 3px 0 rgba(242, 193, 78, 0.5), 0 6px 0 rgba(0, 0, 0, 0.3);
+  box-shadow: 0 3px 0 var(--lvl-glow), 0 6px 0 rgba(0, 0, 0, 0.3);
   z-index: 5;
   pointer-events: none;
+}
+
+#hud-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .hud-logo {
   font-family: 'Press Start 2P', monospace;
   font-size: 12px;
   letter-spacing: 1px;
-  color: #ffd97a;
-  text-shadow: 2px 2px 0 #7a3d12, 0 0 8px rgba(242, 193, 78, 0.35);
+  color: var(--lvl-accent2);
+  text-shadow: 2px 2px 0 #7a3d12, 0 0 8px var(--lvl-glow);
   white-space: nowrap;
 }
 
 .hud-logo span {
-  color: #ff8a6b;
+  color: var(--lvl-accent);
+}
+
+/* ---------- City level bar ---------- */
+
+#hud-level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.level-badge {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 3px;
+  background: #1a130e;
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 2px var(--lvl-accent), 0 2px 0 rgba(0, 0, 0, 0.4);
+  color: var(--lvl-accent2);
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 0;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.level-badge:active {
+  transform: translateY(1px);
+}
+
+#level-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  color: #1a130e;
+  background: var(--lvl-accent);
+  box-shadow: 0 0 8px var(--lvl-glow);
+  flex: none;
+}
+
+#level-name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #000;
+}
+
+#xp-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#xp-bar {
+  flex: 1 1 auto;
+  min-width: 36px;
+  height: 14px;
+  background: #120d09;
+  border: 2px solid #0d0906;
+  box-shadow: inset 0 0 0 1px #3a2b20;
+  overflow: hidden;
+}
+
+#xp-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(180deg, var(--lvl-accent2), var(--lvl-accent) 55%, var(--lvl-accent));
+  box-shadow: 0 0 8px var(--lvl-glow);
+  transition: width 0.35s steps(8);
+}
+
+#xp-text {
+  flex: none;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  color: var(--lvl-accent2);
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+
+.level-open {
+  flex: none;
+  padding: 5px 9px 4px;
+  background: linear-gradient(180deg, #4d3a2b, #33251b);
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 2px var(--lvl-accent), 0 2px 0 #140f0b;
+  color: var(--lvl-accent2);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 0;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.level-open:active {
+  transform: translateY(1px);
 }
 
 .hud-stats {
@@ -347,6 +466,45 @@ html, body {
   pointer-events: none;
 }
 
+.build-thumb-wrap {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.lock-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  width: 19px;
+  height: 19px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.build-card.locked {
+  background: #2a2119;
+}
+
+.build-card.locked:hover {
+  background: #2f251c;
+}
+
+.build-card.locked .build-thumb {
+  opacity: 0.4;
+  filter: grayscale(0.8);
+}
+
+.build-card.locked .build-name {
+  color: var(--muted);
+}
+
+.build-card.locked .build-cost {
+  color: #cdb583;
+}
+
 .build-name {
   font-size: 13px;
   font-weight: 700;
@@ -388,6 +546,343 @@ html, body {
   min-height: 16px;
 }
 
+/* ---------- Levels window ---------- */
+
+.modal {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(10, 7, 5, 0.78);
+}
+
+.modal[hidden] {
+  display: none;
+}
+
+.modal-panel {
+  width: min(100%, 540px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #33251b, #241a12);
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--lvl-accent), 0 0 0 3px #0d0906, 0 8px 0 rgba(0, 0, 0, 0.45);
+}
+
+.modal-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  background: #1a130e;
+  border-bottom: 3px solid var(--ink);
+  box-shadow: 0 3px 0 var(--lvl-glow);
+}
+
+.modal-title {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  color: var(--lvl-accent2);
+  text-shadow: 2px 2px 0 #000;
+}
+
+.modal-close {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+  flex: none;
+}
+
+.levels-list {
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  user-select: text;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-dark) #1a130e;
+}
+
+.levels-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.levels-list::-webkit-scrollbar-track {
+  background: #1a130e;
+}
+
+.levels-list::-webkit-scrollbar-thumb {
+  background: var(--gold-dark);
+}
+
+.level-row {
+  padding: 8px 10px;
+  background: #2a1e15;
+  border: 3px solid #17110c;
+  box-shadow: inset 0 0 0 2px #4a3626;
+}
+
+.level-row.done {
+  opacity: 0.85;
+}
+
+.level-row.current {
+  background: #3a2a1c;
+  box-shadow: inset 0 0 0 2px var(--lvl-accent), 0 0 12px var(--lvl-glow);
+}
+
+.level-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.level-row-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  color: #1a130e;
+  background: #6b4f34;
+}
+
+.level-row.current .level-row-num {
+  background: var(--lvl-accent);
+  box-shadow: 0 0 8px var(--lvl-glow);
+}
+
+.level-row-name {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+}
+
+.level-row.current .level-row-name {
+  color: var(--lvl-accent2);
+}
+
+.level-row-state {
+  margin-left: auto;
+  padding: 4px 6px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: #1a130e;
+  border: 2px solid #0d0906;
+}
+
+.level-row.current .level-row-state {
+  color: #1a130e;
+  background: var(--lvl-accent);
+  border-color: var(--ink);
+}
+
+.level-row.done .level-row-state {
+  color: #9cf08f;
+}
+
+.level-row-desc {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.level-line {
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.level-line .lbl {
+  color: var(--muted);
+}
+
+.req-item {
+  display: inline-block;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.req-item.ok {
+  color: #9cf08f;
+}
+
+.req-item.no {
+  color: #ff9c8a;
+}
+
+.reward-line {
+  color: var(--gold-2);
+}
+
+.reward-unlock {
+  color: var(--lvl-accent2);
+}
+
+/* ---------- Level-up animation and notification ---------- */
+
+.levelup {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(8, 6, 4, 0.74);
+}
+
+.levelup[hidden] {
+  display: none;
+}
+
+.levelup-card {
+  position: relative;
+  width: min(100%, 380px);
+  padding: 18px 16px 16px;
+  text-align: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #3c2b1d, #241911);
+  border: 4px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--lvl-accent), 0 0 0 4px #0d0906, 0 0 0 7px var(--lvl-accent2), 0 0 40px var(--lvl-glow), 0 10px 0 rgba(0, 0, 0, 0.45);
+  animation: lvl-card-in 0.45s steps(6) both;
+}
+
+@keyframes lvl-card-in {
+  0% { transform: scale(0.5) translateY(30px); opacity: 0; }
+  60% { transform: scale(1.06) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.levelup-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti-px {
+  position: absolute;
+  top: -12px;
+  width: 6px;
+  height: 6px;
+  animation-name: lvl-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes lvl-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(440px) rotate(180deg); opacity: 0; }
+}
+
+.levelup-kicker {
+  position: relative;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--lvl-accent);
+  text-shadow: 1px 1px 0 #000;
+  animation: lvl-blink 0.7s steps(2) infinite;
+}
+
+@keyframes lvl-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.levelup-badge {
+  position: relative;
+  display: inline-block;
+  margin-top: 10px;
+  padding: 5px 10px 4px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  color: #1a130e;
+  background: var(--lvl-accent);
+  box-shadow: 0 3px 0 #0d0906;
+}
+
+.levelup-name {
+  position: relative;
+  margin-top: 10px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--lvl-accent2);
+  text-shadow: 3px 3px 0 #000, 0 0 14px var(--lvl-glow);
+  animation: lvl-name-in 0.5s 0.15s steps(5) both;
+}
+
+@keyframes lvl-name-in {
+  0% { transform: translateY(14px) scale(0.85); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+
+.levelup-rewards {
+  position: relative;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.levelup-rewards .reward-line {
+  padding: 5px 8px;
+  background: #1a130e;
+  border: 2px solid #0d0906;
+  box-shadow: inset 0 0 0 2px #4a3626;
+  animation: lvl-reward-in 0.35s steps(4) both;
+}
+
+@keyframes lvl-reward-in {
+  0% { transform: translateX(-12px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+
+.levelup-ok {
+  position: relative;
+  margin-top: 14px;
+  padding: 10px 22px 9px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  color: #1a130e;
+  background: linear-gradient(180deg, var(--lvl-accent2), var(--lvl-accent));
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), 0 4px 0 #0d0906;
+  cursor: pointer;
+  border-radius: 0;
+  touch-action: manipulation;
+}
+
+.levelup-ok:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), 0 2px 0 #0d0906;
+}
+
 /* ---------- Small screens ---------- */
 
 @media (max-width: 640px) {
@@ -397,8 +892,29 @@ html, body {
     padding-bottom: 6px;
   }
 
+  #hud-top {
+    gap: 6px;
+  }
+
   .hud-logo {
     font-size: 9px;
+  }
+
+  #hud-level {
+    gap: 5px;
+  }
+
+  #level-name {
+    font-size: 14px;
+  }
+
+  #xp-text {
+    font-size: 8px;
+  }
+
+  .level-open {
+    font-size: 13px;
+    padding: 5px 7px 4px;
   }
 
   .hud-stats {
@@ -483,6 +999,38 @@ html, body {
     letter-spacing: 0;
   }
 
+  #hud-level {
+    gap: 4px;
+  }
+
+  .level-badge {
+    gap: 4px;
+    padding: 2px 5px 2px 2px;
+  }
+
+  #level-num {
+    width: 19px;
+    height: 19px;
+    font-size: 9px;
+  }
+
+  #level-name {
+    font-size: 12px;
+  }
+
+  #xp-wrap {
+    gap: 4px;
+  }
+
+  #xp-text {
+    font-size: 7px;
+  }
+
+  .level-open {
+    font-size: 12px;
+    padding: 4px 5px 3px;
+  }
+
   .hud-stats {
     gap: 4px;
   }
@@ -524,6 +1072,22 @@ html, body {
 @media (max-width: 350px) {
   .hud-logo {
     display: none;
+  }
+
+  #level-name {
+    font-size: 11px;
+  }
+
+  #xp-bar {
+    min-width: 14px;
+  }
+
+  #xp-text {
+    font-size: 6px;
+  }
+
+  .level-open {
+    font-size: 11px;
   }
 }
 
