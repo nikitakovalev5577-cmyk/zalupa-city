@@ -460,6 +460,10 @@ padding: 4px 6px 3px;
     <div id="toast"></div>
 
     <footer id="build-panel">
+      <div id="expand-info">
+        <span>Открыто: <b id="land-owned">0</b> из <b id="land-total">0</b></span>
+        <span>Следующий: <b id="land-next">0</b></span>
+      </div>
       <div id="build-tabs"></div>
       <div id="build-bar"></div>
       <div id="build-hint">Выберите здание и нажмите на клетку</div>
@@ -479,7 +483,12 @@ incomeIntervalMs: 5000,
 refundRate: 0.5,
 maxDpr: 2,
 saveKey: 'zalupa-city-save-v1',
-saveVersion: 2,
+saveVersion: 3,
+// Territory: the map is split into square land plots (plotSize x plotSize cells).
+plotSize: 4,
+landStartPlots: 3,
+landBasePrice: 120,
+landPriceStep: 60,
 };
 const BUILDINGS = {
 house: { id: 'house', name: 'Жилой дом', cost: 150, income: 3, upkeep: 0, pop: 8, desc: 'Жилой дом: +8 населения, +3 дохода каждые 5 сек' },
@@ -500,6 +509,7 @@ const CATEGORIES = [
 { id: 'work', name: 'Работа', buildings: ['shop', 'cafe', 'farm', 'factory'] },
 { id: 'city', name: 'Город', buildings: ['school', 'hospital', 'park', 'powerplant'] },
 { id: 'infra', name: 'Инфра', buildings: ['road', 'tree', 'demolish'] },
+{ id: 'land', name: 'Земля', buildings: ['expand'] },
 ];
 const BUILD_ORDER = [
 'house', 'apartment', 'shop', 'cafe', 'farm', 'factory',
@@ -513,7 +523,15 @@ powerplant: { radius: 6, targets: ['shop', 'cafe', 'farm', 'factory'], incomeMul
 hospital: { radius: 5, targets: ['house', 'apartment'], popMult: 1.25 },
 };
 const DEMOLISH_DESC = 'Снос: убирает постройку и возвращает 50% цены';
+const EXPAND_DESC = 'Нажмите на соседний закрытый участок';
+const EARTH_HINT = 'Выберите «Расширить территорию» и нажмите на соседний участок';
 const DEFAULT_HINT = 'Выберите здание и нажмите на клетку';
+// Price of the next land plot. It grows with every bought plot.
+function landPrice(ownedPlots) {
+const start = CONFIG.landStartPlots * CONFIG.landStartPlots;
+const bought = Math.max(0, ownedPlots - start);
+return Math.round((CONFIG.landBasePrice + CONFIG.landPriceStep * bought) / 10) * 10;
+}
 'use strict';
 window.Sprites = (function () {
 const SIZE = 32;
