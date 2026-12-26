@@ -14,27 +14,31 @@ const CONFIG = {
   refundRate: 0.5,
   maxDpr: 2,
   saveKey: 'zalupa-city-save-v1',
-  saveVersion: 3,
+  saveVersion: 4,
   // Territory: the map is split into square land plots (plotSize x plotSize cells).
   plotSize: 4,
   landStartPlots: 3,
   landBasePrice: 120,
   landPriceStep: 60,
+  // City progression: XP for a new land plot (each plot is bought only once).
+  landXp: 15,
 };
 
+// level: the city level that unlocks the building.
+// xp: XP for building it on a cell for the first time (no XP for rebuild on the same cell).
 const BUILDINGS = {
-  house: { id: 'house', name: 'Жилой дом', cost: 150, income: 3, upkeep: 0, pop: 8, desc: 'Жилой дом: +8 населения, +3 дохода каждые 5 сек' },
-  apartment: { id: 'apartment', name: 'Многоэтажка', cost: 650, income: 11, upkeep: 5, pop: 40, desc: 'Многоэтажка: +40 жителей, +11 дохода, -5 на содержание' },
-  shop: { id: 'shop', name: 'Магазин', cost: 250, income: 14, upkeep: 0, pop: 0, desc: 'Магазин: +14 дохода каждые 5 сек' },
-  cafe: { id: 'cafe', name: 'Кафе', cost: 340, income: 7, upkeep: 4, pop: 0, cafePop: { radius: 3, perPop: 10, max: 18 }, desc: 'Кафе: +7 дохода, +1 за каждые 10 жителей рядом (до +18), -4 на содержание' },
-  farm: { id: 'farm', name: 'Ферма', cost: 220, income: 11, upkeep: 2, pop: 0, desc: 'Ферма: +11 дохода, -2 на содержание. Кафе в радиусе 4 клеток: +25% дохода' },
-  factory: { id: 'factory', name: 'Завод', cost: 500, income: 30, upkeep: 0, pop: 0, desc: 'Завод: +30 дохода каждые 5 сек' },
-  school: { id: 'school', name: 'Школа', cost: 400, income: 0, upkeep: 6, pop: 0, desc: 'Школа: -6 на содержание. Жильё в радиусе 5 клеток: +25% дохода' },
-  hospital: { id: 'hospital', name: 'Больница', cost: 550, income: 0, upkeep: 10, pop: 0, desc: 'Больница: -10 на содержание. Жильё в радиусе 5 клеток: +25% жителей' },
-  park: { id: 'park', name: 'Парк', cost: 120, income: 0, upkeep: 2, pop: 0, desc: 'Парк: -2 на содержание. Жильё, магазин и кафе в радиусе 3 клеток: +20% дохода' },
-  powerplant: { id: 'powerplant', name: 'Электро\u00adстанция', cost: 900, income: 0, upkeep: 22, pop: 0, desc: 'Электростанция: -22 на содержание. Магазин, кафе, ферма и завод в радиусе 6 клеток: +30% дохода' },
-  tree: { id: 'tree', name: 'Дерево', cost: 30, income: 0, upkeep: 0, pop: 0, desc: 'Дерево: украшает город' },
-  road: { id: 'road', name: 'Дорога', cost: 10, income: 0, upkeep: 0, pop: 0, desc: 'Дорога: соединяется с соседними дорогами' },
+  house: { id: 'house', name: 'Жилой дом', cost: 150, income: 3, upkeep: 0, pop: 8, level: 1, xp: 10, desc: 'Жилой дом: +8 населения, +3 дохода каждые 5 сек' },
+  apartment: { id: 'apartment', name: 'Многоэтажка', cost: 650, income: 11, upkeep: 5, pop: 40, level: 4, xp: 35, desc: 'Многоэтажка: +40 жителей, +11 дохода, -5 на содержание' },
+  shop: { id: 'shop', name: 'Магазин', cost: 250, income: 14, upkeep: 0, pop: 0, level: 2, xp: 15, desc: 'Магазин: +14 дохода каждые 5 сек' },
+  cafe: { id: 'cafe', name: 'Кафе', cost: 340, income: 7, upkeep: 4, pop: 0, level: 3, xp: 20, cafePop: { radius: 3, perPop: 10, max: 18 }, desc: 'Кафе: +7 дохода, +1 за каждые 10 жителей рядом (до +18), -4 на содержание' },
+  farm: { id: 'farm', name: 'Ферма', cost: 220, income: 11, upkeep: 2, pop: 0, level: 1, xp: 14, desc: 'Ферма: +11 дохода, -2 на содержание. Кафе в радиусе 4 клеток: +25% дохода' },
+  factory: { id: 'factory', name: 'Завод', cost: 500, income: 30, upkeep: 0, pop: 0, level: 4, xp: 30, desc: 'Завод: +30 дохода каждые 5 сек' },
+  school: { id: 'school', name: 'Школа', cost: 400, income: 0, upkeep: 6, pop: 0, level: 3, xp: 25, desc: 'Школа: -6 на содержание. Жильё в радиусе 5 клеток: +25% дохода' },
+  hospital: { id: 'hospital', name: 'Больница', cost: 550, income: 0, upkeep: 10, pop: 0, level: 5, xp: 30, desc: 'Больница: -10 на содержание. Жильё в радиусе 5 клеток: +25% жителей' },
+  park: { id: 'park', name: 'Парк', cost: 120, income: 0, upkeep: 2, pop: 0, level: 2, xp: 8, desc: 'Парк: -2 на содержание. Жильё, магазин и кафе в радиусе 3 клеток: +20% дохода' },
+  powerplant: { id: 'powerplant', name: 'Электро\u00adстанция', cost: 900, income: 0, upkeep: 22, pop: 0, level: 6, xp: 45, desc: 'Электростанция: -22 на содержание. Магазин, кафе, ферма и завод в радиусе 6 клеток: +30% дохода' },
+  tree: { id: 'tree', name: 'Дерево', cost: 30, income: 0, upkeep: 0, pop: 0, level: 1, xp: 2, desc: 'Дерево: украшает город' },
+  road: { id: 'road', name: 'Дорога', cost: 10, income: 0, upkeep: 0, pop: 0, level: 1, xp: 1, desc: 'Дорога: соединяется с соседними дорогами' },
 };
 
 const CATEGORIES = [
@@ -62,6 +66,76 @@ const DEMOLISH_DESC = 'Снос: убирает постройку и возвр
 const EXPAND_DESC = 'Нажмите на соседний закрытый участок';
 const EARTH_HINT = 'Выберите «Расширить территорию» и нажмите на соседний участок';
 const DEFAULT_HINT = 'Выберите здание и нажмите на клетку';
+
+/* ---------------- City levels and XP ----------------
+ * The goal is the total city XP. The progress bar of a level counts from its goal.
+ * req: requirements to reach the level (all must be met at the same time).
+ * reward: money and buildings granted when the level is reached.
+ * theme: accent colours of the interface for this level.
+ */
+const CITY_LEVELS = [
+  {
+    level: 1, name: 'Посёлок',
+    req: null, reward: null,
+    theme: { accent: '#8fd16a', accent2: '#e3f7b5', glow: 'rgba(143, 209, 106, 0.45)' },
+    desc: 'Небольшое поселение: жилые дома, фермы, дороги и деревья.',
+  },
+  {
+    level: 2, name: 'Деревня',
+    req: { xp: 60, pop: 10, plots: 9 },
+    reward: { money: 250, buildings: ['shop', 'park'] },
+    theme: { accent: '#f2c14e', accent2: '#ffe9a8', glow: 'rgba(242, 193, 78, 0.45)' },
+    desc: 'Появляются магазин и парк.',
+  },
+  {
+    level: 3, name: 'Маленький город',
+    req: { xp: 180, pop: 10, plots: 11 },
+    reward: { money: 600, buildings: ['cafe', 'school'] },
+    theme: { accent: '#ff9d4d', accent2: '#ffd6a1', glow: 'rgba(255, 157, 77, 0.45)' },
+    desc: 'Открываются кафе и школа.',
+  },
+  {
+    level: 4, name: 'Город',
+    req: { xp: 420, pop: 40, plots: 11 },
+    reward: { money: 1200, buildings: ['apartment', 'factory'] },
+    theme: { accent: '#5cc8ff', accent2: '#bdeaff', glow: 'rgba(92, 200, 255, 0.45)' },
+    desc: 'Многоэтажки и заводы меняют облик города.',
+  },
+  {
+    level: 5, name: 'Большой город',
+    req: { xp: 800, pop: 40, plots: 21 },
+    reward: { money: 2500, buildings: ['hospital'] },
+    theme: { accent: '#b57cff', accent2: '#e3ccff', glow: 'rgba(181, 124, 255, 0.45)' },
+    desc: 'Открывается больница: жильё рядом получает больше жителей.',
+  },
+  {
+    level: 6, name: 'Мегаполис',
+    req: { xp: 1400, pop: 120, plots: 21 },
+    reward: { money: 5000, buildings: ['powerplant'] },
+    theme: { accent: '#ff6f91', accent2: '#ffd36b', glow: 'rgba(255, 111, 145, 0.5)' },
+    desc: 'Открывается электростанция. Город достиг максимального уровня.',
+  },
+];
+
+const REQ_LABELS = {
+  xp: 'Опыт города',
+  pop: 'Жителей',
+  plots: 'Открытых участков',
+};
+
+const REQ_UNITS = {
+  xp: ' XP',
+  pop: ' чел.',
+  plots: ' уч.',
+};
+
+// Does the city meet every requirement of a level?
+function reqsMet(req, values) {
+  if (!req) return true;
+  return Object.keys(req).every(function (k) {
+    return (values[k] || 0) >= req[k];
+  });
+}
 
 // Price of the next land plot. It grows with every bought plot.
 function landPrice(ownedPlots) {
