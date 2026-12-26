@@ -183,7 +183,7 @@ html, body {
 #toast {
   position: absolute;
   left: 50%;
-  bottom: 205px;
+  bottom: 236px;
   transform: translateX(-50%) translateY(8px);
   background: rgba(20, 14, 10, 0.94);
   border: 3px solid var(--ink);
@@ -220,6 +220,37 @@ html, body {
   box-shadow: inset 0 0 0 3px #5b422c, 0 0 0 3px #0d0906, 0 5px 0 rgba(0, 0, 0, 0.4);
   padding: 8px 8px 6px;
   z-index: 7;
+}
+
+/* ---------- Territory info (shown on the "Земля" tab) ---------- */
+
+#expand-info {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 3px 8px;
+  background: #1a130e;
+  border: 2px solid #17110c;
+  box-shadow: inset 0 0 0 2px #4a3626;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+#expand-info.show {
+  display: flex;
+}
+
+#expand-info b {
+  color: var(--gold-2);
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  font-weight: 400;
+  text-shadow: 1px 1px 0 #000;
 }
 
 #build-tabs {
@@ -414,13 +445,23 @@ html, body {
   }
 
   #toast {
-    bottom: 220px;
+    bottom: 252px;
     font-size: 15px;
   }
 
   .build-tab {
     padding: 6px 2px 5px;
     font-size: 13px;
+  }
+
+  #expand-info {
+    font-size: 13px;
+    padding: 2px 6px;
+    margin-bottom: 5px;
+  }
+
+  #expand-info b {
+    font-size: 9px;
   }
 
   .px-btn {
@@ -460,6 +501,23 @@ html, body {
   .stat-icon {
     width: 16px;
     height: 16px;
+  }
+
+  .build-tab {
+    font-size: 12px;
+    padding: 5px 1px 4px;
+    gap: 0;
+  }
+
+  #expand-info {
+    font-size: 12px;
+    padding: 2px 4px;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  #expand-info b {
+    font-size: 8px;
   }
 }
 
