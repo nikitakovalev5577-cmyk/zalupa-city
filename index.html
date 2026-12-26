@@ -2678,7 +2678,7 @@ money: CONFIG.startMoney,
 tiles: new Array(N * N).fill(null),
 owned: defaultOwned(),
 };
-let stats = { income: 0, upkeep: 0, pop: 0, net: 0, perCell: {} };
+let stats = { income: 0, upkeep: 0, pop: 0, jobs: 0, employed: 0, unemployed: 0, net: 0, perCell: {}, byType: {} };
 let level = 1;             // current city level (1..CITY_LEVELS.length)
 let xp = 0;                // total city XP
 let xpCells = [];          // cells that already gave XP for a building
@@ -2712,6 +2712,9 @@ const xpTextEl = document.getElementById('xp-text');
 const levelsModalEl = document.getElementById('levels-modal');
 const levelsListEl = document.getElementById('levels-list');
 const levelupEl = document.getElementById('levelup');
+const econModalEl = document.getElementById('econ-modal');
+const econBodyEl = document.getElementById('econ-body');
+const econAlertEl = document.getElementById('econ-alert');
 function clamp(v, a, b) {
 return Math.max(a, Math.min(b, v));
 }
@@ -2888,6 +2891,7 @@ html += '</div>';
 levelsListEl.innerHTML = html;
 }
 function openLevels() {
+closeEconomy();
 renderLevelsModal();
 levelsModalEl.hidden = false;
 }
@@ -2897,6 +2901,183 @@ levelsModalEl.hidden = true;
 function toggleLevels() {
 if (levelsModalEl.hidden) openLevels();
 else closeLevels();
+}
+const econPrev = {};              // last values shown in the panel: bump on change
+const ECON_TICKS_PER_MIN = Math.max(1, Math.round(60000 / CONFIG.incomeIntervalMs));
+let econBreakSig = '';            // signature of the building breakdown
+function signed(n) {
+return (n > 0 ? '+' : (n < 0 ? '−' : '')) + Math.abs(n).toLocaleString('ru-RU');
+}
+// Restarts a CSS animation on an element (pixel pulse when a number changes).
+function bumpEl(el) {
+if (!el) return;
+el.classList.remove('bump');
+void el.offsetWidth;
+el.classList.add('bump');
+}
+// Floating "+N" / "−N" near the money counter on every income tick.
+function flashMoneyTick(delta) {
+const anchor = document.getElementById('stat-money');
+if (!anchor) return;
+const rect = anchor.getBoundingClientRect();
+const el = document.createElement('span');
+el.className = 'money-float ' + (delta > 0 ? 'pos' : 'neg');
+el.textContent = signed(delta);
+el.style.left = (rect.left + rect.width / 2) + 'px';
+el.style.top = (rect.bottom + 3) + 'px';
+gameRootEl.appendChild(el);
+bumpEl(document.getElementById('stat-money'));
+const remove = function () { if (el.parentNode) el.remove(); };
+el.addEventListener('animationend', remove);
+setTimeout(remove, 1500);
+}
+function econTile(id, label, iconId, cls, sub) {
+return '<div class="econ-tile ' + cls + '" id="econ-tile-' + id + '">' +
+'<div class="econ-tile-top">' +
+'<canvas class="econ-icon" id="' + iconId + '" width="16" height="16"></canvas>' +
+'<span class="econ-tile-label">' + label + '</span></div>' +
+'<div class="econ-tile-val" id="econ-' + id + '">0</div>' +
+'<div class="econ-tile-sub" id="econ-' + id + '-sub">' + sub + '</div>' +
+'</div>';
+}
+function buildEconomyPanel() {
+econBodyEl.innerHTML =
+'<div class="econ-net" id="econ-net-card">' +
+'<div class="econ-net-label">ЧИСТАЯ ПРИБЫЛЬ</div>' +
+'<div class="econ-net-val" id="econ-net">0</div>' +
+'<div class="econ-net-sub" id="econ-net-sub">каждые 5 сек</div>' +
+'</div>' +
+'<div class="econ-grid">' +
+econTile('pop', 'Население', 'econ-icon-pop', 'blue', 'жителей') +
+econTile('employed', 'Работают', 'econ-icon-work', 'green', 'занято мест') +
+econTile('unemployed', 'Безработные', 'econ-icon-idle', 'red', 'без работы') +
+econTile('jobs', 'Рабочие места', 'econ-icon-jobs', 'gold', 'всего в городе') +
+econTile('income', 'Доход', 'econ-icon-income', 'green', 'каждые 5 сек') +
+econTile('upkeep', 'Расходы', 'econ-icon-upkeep', 'red', 'каждые 5 сек') +
+'</div>' +
+'<div class="econ-jobs">' +
+'<div class="econ-jobs-head"><span>Занятость</span><b id="econ-jobs-text">0 из 0</b></div>' +
+'<div class="econ-bar"><div id="econ-bar-fill"></div></div>' +
+'<div class="econ-note" id="econ-note"></div>' +
+'</div>' +
+'<div class="econ-section-title">ДОХОД ПО ЗДАНИЯМ</div>' +
+'<div id="econ-breakdown" class="econ-breakdown"></div>';
+const icons = {
+'econ-icon-pop': Sprites.icons.person,
+'econ-icon-work': Sprites.icons.person,
+'econ-icon-idle': Sprites.icons.person,
+'econ-icon-jobs': Sprites.icons.chart,
+'econ-icon-income': Sprites.icons.income,
+'econ-icon-upkeep': Sprites.icons.money,
+};
+Object.keys(icons).forEach(function (id) {
+const c = document.getElementById(id);
+if (!c) return;
+const x = c.getContext('2d');
+x.imageSmoothingEnabled = false;
+x.clearRect(0, 0, c.width, c.height);
+x.drawImage(icons[id], 0, 0);
+});
+econPrev.ready = false;
+econBreakSig = '';
+const s = stats;
+const pct = s.jobs > 0 ? Math.min(100, Math.round(s.employed / s.jobs * 100)) : 0;
+const jobsText = 'Занято ' + s.employed.toLocaleString('ru-RU') + ' из ' + s.jobs.toLocaleString('ru-RU');
+document.getElementById('econ-jobs-text').textContent = jobsText;
+document.getElementById('econ-bar-fill').style.width = pct + '%';
+}
+function setEconVal(id, text, bump) {
+const el = document.getElementById(id);
+if (!el) return;
+if (el.textContent === text) return;
+el.textContent = text;
+if (bump) bumpEl(el);
+}
+function renderEconBreakdown() {
+const box = document.getElementById('econ-breakdown');
+if (!box) return;
+const s = stats;
+const sig = JSON.stringify(s.byType);
+if (sig === econBreakSig) return;
+econBreakSig = sig;
+let html = '';
+let any = false;
+BUILD_ORDER.forEach(function (id) {
+const row = s.byType[id];
+const def = BUILDINGS[id];
+if (!row || !def) return;
+any = true;
+const net = row.income - row.upkeep;
+html += '<div class="econ-row">' +
+'<div class="econ-row-name">' + def.name + ' <span class="econ-row-count">×' + row.count + '</span></div>' +
+'<div class="econ-row-nums">' +
+(row.jobs ? '<span class="er er-jobs" title="Занято рабочих мест">работы ' + row.staffed + '/' + row.jobs + '</span>' : '') +
+(row.pop ? '<span class="er er-pop" title="Жители">+' + row.pop + ' чел.</span>' : '') +
+'<span class="er er-inc" title="Доход за 5 сек">' + signed(row.income) + ' дох.</span>' +
+(row.upkeep ? '<span class="er er-up" title="Содержание за 5 сек">−' + row.upkeep + ' расх.</span>' : '') +
+'<span class="er er-net ' + (net > 0 ? 'pos' : (net < 0 ? 'neg' : '')) + '" title="Итог за 5 сек">' + signed(net) + '</span>' +
+'</div></div>';
+});
+box.innerHTML = any ? html : '<div class="econ-empty">В городе пока нет зданий.</div>';
+}
+// Updates the economy panel. force = true redraws all values without animation.
+function updateEconomy(force) {
+if (econModalEl.hidden && !force) return;
+const s = stats;
+const first = !econPrev.ready;
+const bump = !first && !force;
+setEconVal('econ-net', signed(s.net), bump);
+const netCard = document.getElementById('econ-net-card');
+if (netCard) {
+netCard.classList.toggle('neg', s.net < 0);
+netCard.classList.toggle('pos', s.net > 0);
+}
+setEconVal('econ-net-sub', 'каждые 5 сек · ' + signed(s.net * ECON_TICKS_PER_MIN) + ' за минуту', false);
+setEconVal('econ-pop', s.pop.toLocaleString('ru-RU'), bump);
+setEconVal('econ-employed', s.employed.toLocaleString('ru-RU'), bump);
+setEconVal('econ-unemployed', s.unemployed.toLocaleString('ru-RU'), bump);
+setEconVal('econ-jobs', s.jobs.toLocaleString('ru-RU'), bump);
+setEconVal('econ-income', signed(s.income), bump);
+setEconVal('econ-upkeep', signed(-s.upkeep), bump);
+const idleTile = document.getElementById('econ-tile-unemployed');
+if (idleTile) {
+idleTile.classList.toggle('warn', s.unemployed > 0);
+idleTile.classList.toggle('ok', s.unemployed === 0);
+}
+const pct = s.jobs > 0 ? Math.min(100, Math.round(s.employed / s.jobs * 100)) : 0;
+const fill = document.getElementById('econ-bar-fill');
+if (fill) {
+fill.style.width = pct + '%';
+fill.classList.toggle('low', s.jobs > 0 && pct < 50);
+}
+const jobsText = 'Занято ' + s.employed.toLocaleString('ru-RU') + ' из ' + s.jobs.toLocaleString('ru-RU');
+setEconVal('econ-jobs-text', jobsText, false);
+let note;
+if (s.jobs <= 0) {
+note = 'Рабочих мест нет. Магазин, кафе, ферма и завод создают рабочие места и приносят доход.';
+} else if (s.unemployed > 0) {
+note = 'Безработных: ' + s.unemployed.toLocaleString('ru-RU') + '. Им не хватает рабочих мест: постройте больше магазинов, кафе, ферм, заводов или служб города.';
+} else if (s.jobs > s.pop) {
+note = 'Все жители работают. Свободных рабочих мест: ' + (s.jobs - s.pop).toLocaleString('ru-RU') + '.';
+} else {
+note = 'Все жители работают, лишних рабочих мест нет.';
+}
+setEconVal('econ-note', note, false);
+renderEconBreakdown();
+econPrev.ready = true;
+}
+function openEconomy() {
+closeLevels();
+buildEconomyPanel();
+econModalEl.hidden = false;
+updateEconomy(true);
+}
+function closeEconomy() {
+if (econModalEl) econModalEl.hidden = true;
+}
+function toggleEconomy() {
+if (econModalEl.hidden) openEconomy();
+else closeEconomy();
 }
 // Is there a tile of the given building type within Chebyshev radius r?
 function nearHas(type, x, y, r) {
@@ -2916,7 +3097,10 @@ function hasIncomeBonus(key, type, x, y) {
 const s = SYNERGY[key];
 return !!(s && s.incomeMult && s.targets.indexOf(type) >= 0 && nearHas(key, x, y, s.radius));
 }
-// Computes income, upkeep, population and per-cell details for the whole city.
+// Computes income, upkeep, population, jobs and per-cell details for the whole city.
+// Workplaces hire residents automatically: the best profit per job is hired first.
+// A workplace earns its income only for the filled job slots; housing tax income
+// is paid only for the employed share of residents. Unemployed residents bring nothing.
 function computeStats() {
 const list = [];
 for (let i = 0; i < state.tiles.length; i++) {
@@ -2927,21 +3111,22 @@ list.push({ i: i, x: x, y: (i - x) / N, t: t });
 }
 // pass 1: population (hospital boosts nearby housing)
 const popAt = new Array(state.tiles.length).fill(0);
+let pop = 0;
 for (let k = 0; k < list.length; k++) {
 const b = list[k];
 const def = BUILDINGS[b.t];
-let pop = def.pop || 0;
-if (pop && SYNERGY.hospital.targets.indexOf(b.t) >= 0 && nearHas('hospital', b.x, b.y, SYNERGY.hospital.radius)) {
-pop = Math.round(pop * SYNERGY.hospital.popMult);
+let p = def.pop || 0;
+if (p && SYNERGY.hospital.targets.indexOf(b.t) >= 0 && nearHas('hospital', b.x, b.y, SYNERGY.hospital.radius)) {
+p = Math.round(p * SYNERGY.hospital.popMult);
 }
-b.pop = pop;
-if (pop) popAt[b.i] = pop;
+b.pop = p;
+b.jobs = def.jobs || 0;
+if (p) popAt[b.i] = p;
+pop += p;
 }
-// pass 2: income and upkeep (synergy bonuses, cafe depends on nearby people)
-let income = 0;
-let upkeep = 0;
-let pop = 0;
-const perCell = {};
+// pass 2: potential income of every building (synergy bonuses, cafe depends on nearby people)
+let jobsTotal = 0;
+const workplaces = [];
 for (let k = 0; k < list.length; k++) {
 const b = list[k];
 const def = BUILDINGS[b.t];
@@ -2963,21 +3148,71 @@ for (let s = 0; s < SYNERGY_KEYS.length; s++) {
 const key = SYNERGY_KEYS[s];
 if (hasIncomeBonus(key, b.t, b.x, b.y)) inc *= SYNERGY[key].incomeMult;
 }
-inc = Math.round(inc);
+b.pot = inc;
+b.staffed = 0;
+if (b.jobs > 0) {
+b.perJob = inc / b.jobs;
+jobsTotal += b.jobs;
+workplaces.push(b);
+}
+}
+// pass 3: residents take jobs. The best profit per job gets workers first;
+// service buildings (income 0) are staffed last.
+const employed = Math.min(pop, jobsTotal);
+let left = employed;
+workplaces.sort(function (a, b) {
+return (b.perJob - a.perJob) || (a.i - b.i);
+});
+for (let k = 0; k < workplaces.length && left > 0; k++) {
+const b = workplaces[k];
+b.staffed = Math.min(left, b.jobs);
+left -= b.staffed;
+}
+const taxRatio = CONFIG.housingTaxNeedsWorkers && pop > 0 ? employed / pop : 1;
+// pass 4: actual income, upkeep, totals and the breakdown by building type
+let income = 0;
+let upkeep = 0;
+const perCell = {};
+const byType = {};
+for (let k = 0; k < list.length; k++) {
+const b = list[k];
+const def = BUILDINGS[b.t];
+let inc;
+if (b.jobs > 0) inc = Math.round(b.pot * b.staffed / b.jobs);
+else inc = Math.round(b.pot * taxRatio);
 const up = def.upkeep || 0;
 income += inc;
 upkeep += up;
-pop += b.pop;
-perCell[b.i] = { income: inc, upkeep: up, pop: b.pop };
+perCell[b.i] = { income: inc, upkeep: up, pop: b.pop, jobs: b.jobs, staffed: b.staffed };
+let row = byType[b.t];
+if (!row) row = byType[b.t] = { count: 0, jobs: 0, staffed: 0, income: 0, upkeep: 0, pop: 0 };
+row.count++;
+row.jobs += b.jobs;
+row.staffed += b.staffed;
+row.income += inc;
+row.upkeep += up;
+row.pop += b.pop;
 }
-return { income: income, upkeep: upkeep, pop: pop, net: income - upkeep, perCell: perCell };
+return {
+income: income, upkeep: upkeep, pop: pop,
+jobs: jobsTotal, employed: employed, unemployed: pop - employed,
+net: income - upkeep, perCell: perCell, byType: byType,
+};
 }
 function updateHUD() {
 moneyEl.textContent = state.money.toLocaleString('ru-RU');
 popEl.textContent = stats.pop.toLocaleString('ru-RU');
-incomeEl.textContent = (stats.net > 0 ? '+' : '') + stats.net.toLocaleString('ru-RU');
+popEl.parentNode.title = 'Население: ' + stats.pop + '. Работают: ' + stats.employed + ', безработные: ' + stats.unemployed;
+const netText = (stats.net > 0 ? '+' : '') + stats.net.toLocaleString('ru-RU');
+if (incomeEl.textContent !== netText) {
+incomeEl.textContent = netText;
+bumpEl(incomeEl);
+bumpEl(popEl);
+}
 incomeEl.classList.toggle('neg', stats.net < 0);
 incomeEl.classList.toggle('pos', stats.net > 0);
+if (econAlertEl) econAlertEl.hidden = stats.unemployed <= 0;
+updateEconomy(false);
 // city level and XP progress
 const lvl = levelDef();
 const nextDef = CITY_LEVELS[level] || null;
@@ -3161,6 +3396,7 @@ const info = stats.perCell[cell];
 if (!b || !info) return b ? b.name : '';
 let msg = b.name + ': +' + info.income + ' дохода';
 if (info.upkeep) msg += ', -' + info.upkeep + ' на содержание';
+if (info.jobs) msg += ', работ ' + info.staffed + '/' + info.jobs;
 if (info.pop) msg += ', жителей ' + info.pop;
 return msg + ' за 5 сек';
 }
@@ -3388,9 +3624,12 @@ return;
 if (k === 'Escape') {
 if (!levelupEl.hidden) closeLevelPopup();
 else if (!levelsModalEl.hidden) closeLevels();
+else if (!econModalEl.hidden) closeEconomy();
 else clearTool();
 } else if (k === 'l' || k === 'L' || k === 'д' || k === 'Д') {
 toggleLevels();
+} else if (k === 'k' || k === 'K' || k === 'л' || k === 'Л') {
+toggleEconomy();
 } else if (k === 'e' || k === 'E' || k === 'у' || k === 'У') {
 selectTool('expand');
 } else if (k === '0') {
@@ -3651,6 +3890,7 @@ showToast('Не хватает денег на содержание');
 state.money = next;
 brokeWarned = false;
 }
+flashMoneyTick(net);
 updateHUD();
 scheduleSave();
 }
@@ -3662,6 +3902,7 @@ async function init() {
 drawIcon('icon-money', Sprites.icons.money);
 drawIcon('icon-pop', Sprites.icons.person);
 drawIcon('icon-income', Sprites.icons.income);
+drawIcon('icon-econ', Sprites.icons.chart);
 buildTabs();
 buildCards();
 resize();
@@ -3675,6 +3916,11 @@ document.getElementById('level-badge').addEventListener('click', openLevels);
 document.getElementById('levels-close').addEventListener('click', closeLevels);
 levelsModalEl.addEventListener('click', function (e) {
 if (e.target === levelsModalEl) closeLevels();
+});
+document.getElementById('econ-btn').addEventListener('click', openEconomy);
+document.getElementById('econ-close').addEventListener('click', closeEconomy);
+econModalEl.addEventListener('click', function (e) {
+if (e.target === econModalEl) closeEconomy();
 });
 // The popup closes only by its button, Escape or the timer: a tap that caused
 // the level-up must not close it by accident.
