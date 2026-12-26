@@ -1826,6 +1826,11 @@ tiles: new Array(N * N).fill(null),
 owned: defaultOwned(),
 };
 let stats = { income: 0, upkeep: 0, pop: 0, net: 0, perCell: {} };
+let level = 1;             // current city level (1..CITY_LEVELS.length)
+let xp = 0;                // total city XP
+let xpCells = [];          // cells that already gave XP for a building
+let needsLevelRestore = false; // old save: restore the level after stats are known
+const levelQueue = [];     // level-up notifications waiting to be shown
 let selected = null;       // building id | 'demolish' | null
 let activeCategory = CATEGORIES[0].id;
 let hover = null;          // { gx, gy } for the mouse cursor
@@ -1846,6 +1851,14 @@ const expandInfoEl = document.getElementById('expand-info');
 const landOwnedEl = document.getElementById('land-owned');
 const landTotalEl = document.getElementById('land-total');
 const landNextEl = document.getElementById('land-next');
+const gameRootEl = document.getElementById('game-root');
+const levelNumEl = document.getElementById('level-num');
+const levelNameEl = document.getElementById('level-name');
+const xpFillEl = document.getElementById('xp-fill');
+const xpTextEl = document.getElementById('xp-text');
+const levelsModalEl = document.getElementById('levels-modal');
+const levelsListEl = document.getElementById('levels-list');
+const levelupEl = document.getElementById('levelup');
 function clamp(v, a, b) {
 return Math.max(a, Math.min(b, v));
 }
@@ -1888,6 +1901,149 @@ plotOwned(px, py - 1) || plotOwned(px, py + 1);
 }
 function nextPlotPrice() {
 return landPrice(ownedCount());
+}
+function levelDef(n) {
+return CITY_LEVELS[clamp((n || level) - 1, 0, CITY_LEVELS.length - 1)];
+}
+function levelValues() {
+return { xp: xp, pop: stats.pop, plots: ownedCount() };
+}
+function buildingUnlocked(id) {
+const b = BUILDINGS[id];
+return !b || (b.level || 1) <= level;
+}
+// Each level has its own accent colours of the interface.
+function applyTheme() {
+const theme = levelDef().theme;
+gameRootEl.dataset.level = String(level);
+gameRootEl.style.setProperty('--lvl-accent', theme.accent);
+gameRootEl.style.setProperty('--lvl-accent2', theme.accent2);
+gameRootEl.style.setProperty('--lvl-glow', theme.glow);
+}
+// Advances the city level while every requirement of the next level is met.
+// grant = false restores the level of an old save: no rewards and no popup.
+function checkLevelUp(grant) {
+let raised = false;
+const vals = levelValues();
+while (level < CITY_LEVELS.length) {
+const next = CITY_LEVELS[level];
+if (!reqsMet(next.req, vals)) break;
+level = next.level;
+raised = true;
+if (grant && next.reward) {
+if (next.reward.money) state.money += next.reward.money;
+levelQueue.push(next);
+}
+}
+if (raised) {
+applyTheme();
+buildCards();
+if (!levelsModalEl.hidden) renderLevelsModal();
+if (grant) showNextLevelPopup();
+}
+return raised;
+}
+function rewardLines(reward) {
+const lines = [];
+if (reward && reward.money) {
+lines.push({ cls: 'reward-money', text: '+' + reward.money.toLocaleString('ru-RU') + ' монет' });
+}
+if (reward && reward.buildings && reward.buildings.length) {
+const names = reward.buildings.map(function (id) { return BUILDINGS[id] ? BUILDINGS[id].name : id; });
+lines.push({ cls: 'reward-unlock', text: 'Новые здания: ' + names.join(', ') });
+}
+return lines;
+}
+function spawnConfetti() {
+const box = document.getElementById('levelup-confetti');
+box.innerHTML = '';
+const theme = levelDef().theme;
+const colors = [theme.accent, theme.accent2, '#fff3c4', '#7fe08f', '#a9e8ff'];
+for (let i = 0; i < 26; i++) {
+const px = document.createElement('span');
+px.className = 'confetti-px';
+px.style.left = ((i * 37) % 100) + '%';
+px.style.background = colors[i % colors.length];
+px.style.width = (4 + (i % 3) * 2) + 'px';
+px.style.height = (4 + ((i + 1) % 3) * 2) + 'px';
+px.style.animationDelay = ((i % 7) * 0.09).toFixed(2) + 's';
+px.style.animationDuration = (1.3 + (i % 5) * 0.22).toFixed(2) + 's';
+box.appendChild(px);
+}
+}
+let popupTimer = null;
+function showNextLevelPopup() {
+if (!levelupEl.hidden) return; // the next popup opens when this one closes
+const def = levelQueue.shift();
+if (!def) return;
+document.getElementById('levelup-num').textContent = String(def.level);
+document.getElementById('levelup-name').textContent = def.name;
+const box = document.getElementById('levelup-rewards');
+box.innerHTML = '';
+const lines = rewardLines(def.reward);
+if (!lines.length) lines.push({ cls: '', text: def.desc || 'Город растёт!' });
+lines.forEach(function (line, i) {
+const el = document.createElement('div');
+el.className = 'reward-line ' + line.cls;
+el.textContent = line.text;
+el.style.animationDelay = (0.25 + i * 0.16).toFixed(2) + 's';
+box.appendChild(el);
+});
+spawnConfetti();
+levelupEl.hidden = false;
+clearTimeout(popupTimer);
+popupTimer = setTimeout(closeLevelPopup, 5200);
+}
+function closeLevelPopup() {
+if (levelupEl.hidden) return;
+clearTimeout(popupTimer);
+levelupEl.hidden = true;
+if (levelQueue.length) showNextLevelPopup();
+}
+function reqHtml(req, vals, forceOk) {
+return Object.keys(req).map(function (k) {
+const ok = forceOk || (vals[k] || 0) >= req[k];
+return '<span class="req-item ' + (ok ? 'ok' : 'no') + '">' + (ok ? '✓' : '✗') + ' ' +
+REQ_LABELS[k] + ': ' + req[k] + (REQ_UNITS[k] || '') + '</span>';
+}).join('');
+}
+function renderLevelsModal() {
+const vals = levelValues();
+let html = '';
+CITY_LEVELS.forEach(function (def) {
+const cls = def.level < level ? 'done' : (def.level === level ? 'current' : 'future');
+const stateText = def.level < level ? 'ПОЛУЧЕН' : (def.level === level ? 'ТЕКУЩИЙ' : 'ЗАКРЫТ');
+html += '<div class="level-row ' + cls + '" data-level="' + def.level + '">';
+html += '<div class="level-row-head"><span class="level-row-num">' + def.level + '</span>';
+html += '<span class="level-row-name">' + def.name + '</span>';
+html += '<span class="level-row-state">' + stateText + '</span></div>';
+html += '<div class="level-row-desc">' + def.desc + '</div>';
+if (def.req) {
+html += '<div class="level-line"><span class="lbl">Требования:</span> ' + reqHtml(def.req, vals, def.level < level) + '</div>';
+} else {
+html += '<div class="level-line"><span class="lbl">Старт игры</span></div>';
+}
+if (def.reward) {
+const parts = [];
+if (def.reward.money) parts.push('<span class="reward-line">+' + def.reward.money.toLocaleString('ru-RU') + ' монет</span>');
+const unlocked = (def.reward.buildings || []).map(function (id) { return BUILDINGS[id] ? BUILDINGS[id].name : id; });
+if (unlocked.length) parts.push('<span class="reward-unlock">здания: ' + unlocked.join(', ') + '</span>');
+html += '<div class="level-line"><span class="lbl">Награда:</span> ' + parts.join(' · ') + '</div>';
+}
+html += '</div>';
+});
+levelsListEl.innerHTML = html;
+}
+function openLevels() {
+renderLevelsModal();
+levelsModalEl.hidden = false;
+}
+function closeLevels() {
+levelsModalEl.hidden = true;
+}
+function toggleLevels() {
+if (levelsModalEl.hidden) openLevels();
+else closeLevels();
 }
 // Is there a tile of the given building type within Chebyshev radius r?
 function nearHas(type, x, y, r) {
@@ -1969,6 +2125,21 @@ popEl.textContent = stats.pop.toLocaleString('ru-RU');
 incomeEl.textContent = (stats.net > 0 ? '+' : '') + stats.net.toLocaleString('ru-RU');
 incomeEl.classList.toggle('neg', stats.net < 0);
 incomeEl.classList.toggle('pos', stats.net > 0);
+// city level and XP progress
+const lvl = levelDef();
+const nextDef = CITY_LEVELS[level] || null;
+if (levelNumEl) levelNumEl.textContent = String(lvl.level);
+if (levelNameEl) levelNameEl.textContent = lvl.name;
+let pct = 100;
+let xpLabel = xp.toLocaleString('ru-RU') + ' XP · максимум';
+if (nextDef && nextDef.req && Number.isFinite(nextDef.req.xp)) {
+const base = lvl.req && Number.isFinite(lvl.req.xp) ? lvl.req.xp : 0;
+const goal = nextDef.req.xp;
+pct = Math.round(clamp((xp - base) / Math.max(1, goal - base), 0, 1) * 100);
+xpLabel = xp.toLocaleString('ru-RU') + ' / ' + goal.toLocaleString('ru-RU') + ' XP';
+}
+if (xpFillEl) xpFillEl.style.width = pct + '%';
+if (xpTextEl) xpTextEl.textContent = xpLabel;
 // territory info in the panel
 const price = nextPlotPrice();
 if (landOwnedEl) landOwnedEl.textContent = String(ownedCount());
@@ -1987,7 +2158,7 @@ return;
 }
 if (id === 'demolish') return;
 const b = BUILDINGS[id];
-if (b) card.classList.toggle('disabled', state.money < b.cost);
+if (b && !card.classList.contains('locked')) card.classList.toggle('disabled', state.money < b.cost);
 });
 }
 function applySelection() {
@@ -2011,6 +2182,11 @@ if (CATEGORIES[i].buildings.indexOf(id) >= 0) return CATEGORIES[i].id;
 return null;
 }
 function selectTool(id) {
+if (BUILDINGS[id] && !buildingUnlocked(id)) {
+const b = BUILDINGS[id];
+showToast(b.name + ' откроется на уровне ' + b.level + ' «' + levelDef(b.level).name + '»');
+return;
+}
 selected = selected === id ? null : id;
 if (selected) {
 const cat = categoryOf(selected);
@@ -2122,6 +2298,7 @@ if (!hover || hover.gx !== gx || hover.gy !== gy) hover = { gx: gx, gy: gy };
 function changed() {
 stats = computeStats();
 GameRenderer.invalidate();
+checkLevelUp(true);
 updateHUD();
 scheduleSave();
 }
@@ -2169,8 +2346,9 @@ return;
 }
 state.owned[py * PN + px] = 1;
 state.money -= price;
+xp += CONFIG.landXp;
 GameRenderer.unlock(px, py);
-showToast('Участок открыт! (-' + price + ')');
+showToast('Участок открыт! (-' + price + ', +' + CONFIG.landXp + ' XP)');
 changed();
 return;
 }
@@ -2203,7 +2381,14 @@ return;
 }
 state.tiles[cell] = selected;
 state.money -= b.cost;
-showToast('Построено: ' + b.name + ' (-' + b.cost + ')');
+// XP for a new building only once per cell: rebuilding on the same cell gives no XP.
+let gain = 0;
+if (xpCells.indexOf(cell) < 0) {
+xpCells.push(cell);
+gain = b.xp || 0;
+xp += gain;
+}
+showToast('Построено: ' + b.name + ' (-' + b.cost + (gain ? ', +' + gain + ' XP' : '') + ')');
 changed();
 }
 const pointers = new Map();
@@ -2329,6 +2514,11 @@ window.addEventListener('keydown', function (e) {
 if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
 const pan = 260 / camera.zoom;
 const k = e.key;
+// While the level-up window is shown, only Escape works.
+if (!levelupEl.hidden) {
+if (k === 'Escape') closeLevelPopup();
+return;
+}
 let dx = 0;
 let dy = 0;
 if (k === 'ArrowLeft' || k === 'a' || k === 'A' || k === 'ф' || k === 'Ф') dx -= pan;
@@ -2343,7 +2533,11 @@ clampCamera();
 return;
 }
 if (k === 'Escape') {
-clearTool();
+if (!levelupEl.hidden) closeLevelPopup();
+else if (!levelsModalEl.hidden) closeLevels();
+else clearTool();
+} else if (k === 'l' || k === 'L' || k === 'д' || k === 'Д') {
+toggleLevels();
 } else if (k === 'e' || k === 'E' || k === 'у' || k === 'У') {
 selectTool('expand');
 } else if (k === '0') {
@@ -2357,11 +2551,14 @@ setZoomAt(view.w / 2, view.h / 2, camera.zoom * 1.25);
 setZoomAt(view.w / 2, view.h / 2, camera.zoom / 1.25);
 }
 });
-function addCard(id, name, sub, sprite, price) {
+function addCard(id, name, sub, sprite, price, lockLevel) {
 const card = document.createElement('button');
 card.type = 'button';
-card.className = 'build-card';
+card.className = 'build-card' + (lockLevel ? ' locked' : '');
 card.dataset.tool = id;
+if (lockLevel) card.dataset.lockLevel = String(lockLevel);
+const thumbWrap = document.createElement('span');
+thumbWrap.className = 'build-thumb-wrap';
 const thumb = document.createElement('canvas');
 thumb.className = 'build-thumb';
 thumb.width = 32;
@@ -2369,14 +2566,27 @@ thumb.height = 32;
 const tc = thumb.getContext('2d');
 tc.imageSmoothingEnabled = false;
 if (sprite) tc.drawImage(sprite, 0, 0);
-card.appendChild(thumb);
+thumbWrap.appendChild(thumb);
+if (lockLevel) {
+const lock = document.createElement('canvas');
+lock.className = 'lock-badge';
+lock.width = 16;
+lock.height = 16;
+const lc = lock.getContext('2d');
+lc.imageSmoothingEnabled = false;
+lc.drawImage(Sprites.icons.lock, 0, 0);
+thumbWrap.appendChild(lock);
+}
+card.appendChild(thumbWrap);
 const label = document.createElement('span');
 label.className = 'build-name';
 label.textContent = name;
 card.appendChild(label);
 const cost = document.createElement('span');
 cost.className = 'build-cost';
-if (price != null) {
+if (lockLevel) {
+cost.textContent = 'Ур. ' + lockLevel;
+} else if (price != null) {
 const ic = document.createElement('canvas');
 ic.className = 'cost-icon';
 ic.width = 16;
@@ -2394,6 +2604,10 @@ cost.textContent = sub;
 }
 card.appendChild(cost);
 card.addEventListener('click', function () {
+if (lockLevel) {
+showToast(name + ' откроется на уровне ' + lockLevel + ' «' + levelDef(lockLevel).name + '»');
+return;
+}
 selectTool(id);
 });
 barEl.appendChild(card);
@@ -2432,7 +2646,8 @@ return;
 const b = BUILDINGS[id];
 if (!b) return;
 const sprite = id === 'road' ? Sprites.icons.road : Sprites.buildings[id];
-addCard(id, b.name, '', sprite, b.cost);
+const locked = !buildingUnlocked(id);
+addCard(id, b.name, '', sprite, b.cost, locked ? b.level : 0);
 });
 }
 function drawIcon(id, sprite) {
@@ -2449,6 +2664,9 @@ mapSize: N,
 money: state.money,
 tiles: state.tiles,
 owned: state.owned,
+level: level,
+xp: xp,
+xpCells: xpCells.slice(),
 });
 if (ok) flashSaved();
 }
@@ -2495,6 +2713,47 @@ const y = (i - x) / N;
 state.owned[Math.floor(y / P) * PN + Math.floor(x / P)] = 1;
 }
 }
+function xpFromCity() {
+let total = 0;
+for (let i = 0; i < state.tiles.length; i++) {
+const t = state.tiles[i];
+if (t && BUILDINGS[t]) total += BUILDINGS[t].xp || 0;
+}
+const start = CONFIG.landStartPlots * CONFIG.landStartPlots;
+total += Math.max(0, ownedCount() - start) * CONFIG.landXp;
+return total;
+}
+function cellsWithBuildings() {
+const arr = [];
+for (let i = 0; i < state.tiles.length; i++) if (state.tiles[i]) arr.push(i);
+return arr;
+}
+// Restores level, XP and the list of cells that already gave build XP.
+// Saves v1-v3 get XP for the city that already exists, so nothing is lost;
+// their level is then restored without extra rewards (see init).
+function applyProgress(saved) {
+const isNew = saved && saved.version >= 4 && Number.isFinite(saved.xp) && Number.isFinite(saved.level);
+if (isNew) {
+xp = Math.max(0, Math.floor(saved.xp));
+level = clamp(Math.floor(saved.level), 1, CITY_LEVELS.length);
+const seen = {};
+xpCells = [];
+if (Array.isArray(saved.xpCells)) {
+for (let i = 0; i < saved.xpCells.length; i++) {
+const c = saved.xpCells[i];
+if (Number.isInteger(c) && c >= 0 && c < N * N && !seen[c]) {
+seen[c] = 1;
+xpCells.push(c);
+}
+}
+}
+return false;
+}
+xp = xpFromCity();
+level = 1;
+xpCells = cellsWithBuildings();
+return true;
+}
 function loadSave(saved) {
 if (!saved || !Number.isFinite(saved.money) || !Array.isArray(saved.tiles)) return false;
 const oldSize = CONFIG.legacyMapSize;
@@ -2510,6 +2769,7 @@ merged[(y + off) * N + (x + off)] = cleanTile(saved.tiles[y * oldSize + x]);
 state.tiles = merged;
 state.money = Math.max(0, Math.floor(saved.money));
 applyOwned(saved);
+needsLevelRestore = applyProgress(saved);
 return true;
 }
 if (saved.tiles.length === N * N &&
@@ -2517,6 +2777,7 @@ if (saved.tiles.length === N * N &&
 state.tiles = saved.tiles.map(cleanTile);
 state.money = Math.max(0, Math.floor(saved.money));
 applyOwned(saved);
+needsLevelRestore = applyProgress(saved);
 return true;
 }
 return false;
@@ -2556,10 +2817,25 @@ window.addEventListener('orientationchange', function () {
 setTimeout(resize, 150);
 });
 fitCamera();
+document.getElementById('levels-btn').addEventListener('click', openLevels);
+document.getElementById('level-badge').addEventListener('click', openLevels);
+document.getElementById('levels-close').addEventListener('click', closeLevels);
+levelsModalEl.addEventListener('click', function (e) {
+if (e.target === levelsModalEl) closeLevels();
+});
+// The popup closes only by its button, Escape or the timer: a tap that caused
+// the level-up must not close it by accident.
+document.getElementById('levelup-ok').addEventListener('click', closeLevelPopup);
 const saved = await GameStorage.load();
 loadSave(saved);
 stats = computeStats();
+if (needsLevelRestore) {
+checkLevelUp(false);
+scheduleSave(); // store the migrated level and XP in the new save format
+}
 GameRenderer.invalidate();
+applyTheme();
+buildCards();
 updateHUD();
 applySelection();
 lastTick = performance.now();
