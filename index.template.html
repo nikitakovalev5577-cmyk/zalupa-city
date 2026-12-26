@@ -30,6 +30,10 @@
             <canvas class="stat-icon" id="icon-income" width="16" height="16"></canvas>
             <span id="income-value">+0</span>
           </div>
+          <button type="button" id="econ-btn" class="hud-icon-btn" title="Экономика города" aria-label="Экономика города">
+            <canvas class="stat-icon" id="icon-econ" width="16" height="16"></canvas>
+            <span id="econ-alert" class="econ-alert" hidden></span>
+          </button>
         </div>
       </div>
       <div id="hud-level">
@@ -60,6 +64,16 @@
           <button type="button" id="levels-close" class="px-btn modal-close" aria-label="Закрыть">×</button>
         </div>
         <div id="levels-list" class="levels-list"></div>
+      </div>
+    </div>
+
+    <div id="econ-modal" class="modal" hidden>
+      <div class="modal-panel econ-panel" role="dialog" aria-modal="true" aria-label="Экономика города">
+        <div class="modal-head">
+          <span class="modal-title">ЭКОНОМИКА ГОРОДА</span>
+          <button type="button" id="econ-close" class="px-btn modal-close" aria-label="Закрыть">×</button>
+        </div>
+        <div id="econ-body" class="econ-body"></div>
       </div>
     </div>
 
