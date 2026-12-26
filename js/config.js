@@ -14,7 +14,12 @@ const CONFIG = {
   refundRate: 0.5,
   maxDpr: 2,
   saveKey: 'zalupa-city-save-v1',
-  saveVersion: 2,
+  saveVersion: 3,
+  // Territory: the map is split into square land plots (plotSize x plotSize cells).
+  plotSize: 4,
+  landStartPlots: 3,
+  landBasePrice: 120,
+  landPriceStep: 60,
 };
 
 const BUILDINGS = {
@@ -37,6 +42,7 @@ const CATEGORIES = [
   { id: 'work', name: 'Работа', buildings: ['shop', 'cafe', 'farm', 'factory'] },
   { id: 'city', name: 'Город', buildings: ['school', 'hospital', 'park', 'powerplant'] },
   { id: 'infra', name: 'Инфра', buildings: ['road', 'tree', 'demolish'] },
+  { id: 'land', name: 'Земля', buildings: ['expand'] },
 ];
 
 const BUILD_ORDER = [
@@ -53,4 +59,13 @@ const SYNERGY = {
 };
 
 const DEMOLISH_DESC = 'Снос: убирает постройку и возвращает 50% цены';
+const EXPAND_DESC = 'Нажмите на соседний закрытый участок';
+const EARTH_HINT = 'Выберите «Расширить территорию» и нажмите на соседний участок';
 const DEFAULT_HINT = 'Выберите здание и нажмите на клетку';
+
+// Price of the next land plot. It grows with every bought plot.
+function landPrice(ownedPlots) {
+  const start = CONFIG.landStartPlots * CONFIG.landStartPlots;
+  const bought = Math.max(0, ownedPlots - start);
+  return Math.round((CONFIG.landBasePrice + CONFIG.landPriceStep * bought) / 10) * 10;
+}
