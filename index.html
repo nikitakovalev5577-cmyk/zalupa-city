@@ -974,6 +974,10 @@ padding: 4px 6px 3px;
             <canvas class="stat-icon" id="icon-income" width="16" height="16"></canvas>
             <span id="income-value">+0</span>
           </div>
+          <button type="button" id="econ-btn" class="hud-icon-btn" title="Экономика города" aria-label="Экономика города">
+            <canvas class="stat-icon" id="icon-econ" width="16" height="16"></canvas>
+            <span id="econ-alert" class="econ-alert" hidden></span>
+          </button>
         </div>
       </div>
       <div id="hud-level">
@@ -1004,6 +1008,16 @@ padding: 4px 6px 3px;
           <button type="button" id="levels-close" class="px-btn modal-close" aria-label="Закрыть">×</button>
         </div>
         <div id="levels-list" class="levels-list"></div>
+      </div>
+    </div>
+
+    <div id="econ-modal" class="modal" hidden>
+      <div class="modal-panel econ-panel" role="dialog" aria-modal="true" aria-label="Экономика города">
+        <div class="modal-head">
+          <span class="modal-title">ЭКОНОМИКА ГОРОДА</span>
+          <button type="button" id="econ-close" class="px-btn modal-close" aria-label="Закрыть">×</button>
+        </div>
+        <div id="econ-body" class="econ-body"></div>
       </div>
     </div>
 
@@ -1050,20 +1064,25 @@ landBasePrice: 120,
 landPriceStep: 60,
 // City progression: XP for a new land plot (each plot is bought only once).
 landXp: 15,
+// Labor economy: workplaces hire residents automatically. A workplace earns its
+// income only for the job slots that are filled; housing income (tax) is paid
+// only for the employed share of residents. Unemployed residents bring nothing.
+// Buildings with a higher profit per job get workers first.
+housingTaxNeedsWorkers: true,
 };
 // level: the city level that unlocks the building.
 // xp: XP for building it on a cell for the first time (no XP for rebuild on the same cell).
 const BUILDINGS = {
-house: { id: 'house', name: 'Жилой дом', cost: 150, income: 3, upkeep: 0, pop: 8, level: 1, xp: 10, desc: 'Жилой дом: +8 населения, +3 дохода каждые 5 сек' },
-apartment: { id: 'apartment', name: 'Многоэтажка', cost: 650, income: 11, upkeep: 5, pop: 40, level: 4, xp: 35, desc: 'Многоэтажка: +40 жителей, +11 дохода, -5 на содержание' },
-shop: { id: 'shop', name: 'Магазин', cost: 250, income: 14, upkeep: 0, pop: 0, level: 2, xp: 15, desc: 'Магазин: +14 дохода каждые 5 сек' },
-cafe: { id: 'cafe', name: 'Кафе', cost: 340, income: 7, upkeep: 4, pop: 0, level: 3, xp: 20, cafePop: { radius: 3, perPop: 10, max: 18 }, desc: 'Кафе: +7 дохода, +1 за каждые 10 жителей рядом (до +18), -4 на содержание' },
-farm: { id: 'farm', name: 'Ферма', cost: 220, income: 11, upkeep: 2, pop: 0, level: 1, xp: 14, desc: 'Ферма: +11 дохода, -2 на содержание. Кафе в радиусе 4 клеток: +25% дохода' },
-factory: { id: 'factory', name: 'Завод', cost: 500, income: 30, upkeep: 0, pop: 0, level: 4, xp: 30, desc: 'Завод: +30 дохода каждые 5 сек' },
-school: { id: 'school', name: 'Школа', cost: 400, income: 0, upkeep: 6, pop: 0, level: 3, xp: 25, desc: 'Школа: -6 на содержание. Жильё в радиусе 5 клеток: +25% дохода' },
-hospital: { id: 'hospital', name: 'Больница', cost: 550, income: 0, upkeep: 10, pop: 0, level: 5, xp: 30, desc: 'Больница: -10 на содержание. Жильё в радиусе 5 клеток: +25% жителей' },
-park: { id: 'park', name: 'Парк', cost: 120, income: 0, upkeep: 2, pop: 0, level: 2, xp: 8, desc: 'Парк: -2 на содержание. Жильё, магазин и кафе в радиусе 3 клеток: +20% дохода' },
-powerplant: { id: 'powerplant', name: 'Электро\u00adстанция', cost: 900, income: 0, upkeep: 22, pop: 0, level: 6, xp: 45, desc: 'Электростанция: -22 на содержание. Магазин, кафе, ферма и завод в радиусе 6 клеток: +30% дохода' },
+house: { id: 'house', name: 'Жилой дом', cost: 150, income: 3, upkeep: 0, pop: 8, jobs: 0, level: 1, xp: 10, desc: 'Жилой дом: +8 жителей. До +3 дохода дают работающие жители' },
+apartment: { id: 'apartment', name: 'Многоэтажка', cost: 650, income: 11, upkeep: 5, pop: 40, jobs: 0, level: 4, xp: 35, desc: 'Многоэтажка: +40 жителей, до +11 дохода от работающих, -5 на содержание' },
+shop: { id: 'shop', name: 'Магазин', cost: 250, income: 14, upkeep: 2, pop: 0, jobs: 4, level: 2, xp: 15, desc: 'Магазин: 4 рабочих места, до +14 дохода, -2 на содержание' },
+cafe: { id: 'cafe', name: 'Кафе', cost: 340, income: 7, upkeep: 4, pop: 0, jobs: 3, level: 3, xp: 20, cafePop: { radius: 3, perPop: 10, max: 18 }, desc: 'Кафе: 3 рабочих места, до +7 дохода (+до 18 от жителей рядом), -4 на содержание' },
+farm: { id: 'farm', name: 'Ферма', cost: 220, income: 11, upkeep: 2, pop: 0, jobs: 4, level: 1, xp: 14, desc: 'Ферма: 4 рабочих места, до +11 дохода, -2 на содержание. Кафе рядом: +25% дохода' },
+factory: { id: 'factory', name: 'Завод', cost: 500, income: 30, upkeep: 6, pop: 0, jobs: 10, level: 4, xp: 30, desc: 'Завод: 10 рабочих мест, до +30 дохода, -6 на содержание' },
+school: { id: 'school', name: 'Школа', cost: 400, income: 0, upkeep: 6, pop: 0, jobs: 6, level: 3, xp: 25, desc: 'Школа: 6 рабочих мест, -6 на содержание. Жильё в радиусе 5 клеток: +25% дохода' },
+hospital: { id: 'hospital', name: 'Больница', cost: 550, income: 0, upkeep: 10, pop: 0, jobs: 8, level: 5, xp: 30, desc: 'Больница: 8 рабочих мест, -10 на содержание. Жильё рядом: +25% жителей' },
+park: { id: 'park', name: 'Парк', cost: 120, income: 0, upkeep: 2, pop: 0, jobs: 0, level: 2, xp: 8, desc: 'Парк: -2 на содержание. Жильё, магазин и кафе в радиусе 3 клеток: +20% дохода' },
+powerplant: { id: 'powerplant', name: 'Электро\u00adстанция', cost: 900, income: 0, upkeep: 22, pop: 0, jobs: 6, level: 6, xp: 45, desc: 'Электростанция: 6 рабочих мест, -22 на содержание. Магазин, кафе, ферма и завод рядом: +30% дохода' },
 tree: { id: 'tree', name: 'Дерево', cost: 30, income: 0, upkeep: 0, pop: 0, level: 1, xp: 2, desc: 'Дерево: украшает город' },
 road: { id: 'road', name: 'Дорога', cost: 10, income: 0, upkeep: 0, pop: 0, level: 1, xp: 1, desc: 'Дорога: соединяется с соседними дорогами' },
 };
