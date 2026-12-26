@@ -15,20 +15,33 @@
     <canvas id="game-canvas"></canvas>
 
     <header id="hud">
-      <div class="hud-logo">ZALUPA <span>CITY</span></div>
-      <div class="hud-stats">
-        <div class="stat" id="stat-money" title="Деньги">
-          <canvas class="stat-icon" id="icon-money" width="16" height="16"></canvas>
-          <span id="money-value">0</span>
+      <div id="hud-top">
+        <div class="hud-logo">ZALUPA <span>CITY</span></div>
+        <div class="hud-stats">
+          <div class="stat" id="stat-money" title="Деньги">
+            <canvas class="stat-icon" id="icon-money" width="16" height="16"></canvas>
+            <span id="money-value">0</span>
+          </div>
+          <div class="stat" id="stat-pop" title="Население">
+            <canvas class="stat-icon" id="icon-pop" width="16" height="16"></canvas>
+            <span id="pop-value">0</span>
+          </div>
+          <div class="stat" id="stat-income" title="Доход минус содержание каждые 5 сек">
+            <canvas class="stat-icon" id="icon-income" width="16" height="16"></canvas>
+            <span id="income-value">+0</span>
+          </div>
         </div>
-        <div class="stat" id="stat-pop" title="Население">
-          <canvas class="stat-icon" id="icon-pop" width="16" height="16"></canvas>
-          <span id="pop-value">0</span>
+      </div>
+      <div id="hud-level">
+        <button type="button" id="level-badge" class="level-badge" title="Посмотреть все уровни города">
+          <span id="level-num">1</span>
+          <span id="level-name">Посёлок</span>
+        </button>
+        <div id="xp-wrap" title="Опыт города">
+          <div id="xp-bar"><div id="xp-fill"></div></div>
+          <span id="xp-text">0 / 60 XP</span>
         </div>
-        <div class="stat" id="stat-income" title="Доход минус содержание каждые 5 сек">
-          <canvas class="stat-icon" id="icon-income" width="16" height="16"></canvas>
-          <span id="income-value">+0</span>
-        </div>
+        <button type="button" id="levels-btn" class="level-open" title="Все уровни и требования">Уровни</button>
       </div>
       <div id="save-status">Сохранено</div>
     </header>
@@ -39,6 +52,27 @@
     </div>
 
     <div id="toast"></div>
+
+    <div id="levels-modal" class="modal" hidden>
+      <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Уровни города">
+        <div class="modal-head">
+          <span class="modal-title">УРОВНИ ГОРОДА</span>
+          <button type="button" id="levels-close" class="px-btn modal-close" aria-label="Закрыть">×</button>
+        </div>
+        <div id="levels-list" class="levels-list"></div>
+      </div>
+    </div>
+
+    <div id="levelup" class="levelup" hidden>
+      <div class="levelup-card" role="dialog" aria-modal="true" aria-label="Новый уровень города">
+        <div id="levelup-confetti" class="levelup-confetti"></div>
+        <div class="levelup-kicker">★ НОВЫЙ УРОВЕНЬ ★</div>
+        <div class="levelup-badge">УРОВЕНЬ <span id="levelup-num">2</span></div>
+        <div class="levelup-name" id="levelup-name">Деревня</div>
+        <div class="levelup-rewards" id="levelup-rewards"></div>
+        <button type="button" id="levelup-ok" class="levelup-ok">Отлично!</button>
+      </div>
+    </div>
 
     <footer id="build-panel">
       <div id="expand-info">
