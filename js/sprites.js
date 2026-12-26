@@ -629,5 +629,25 @@ window.Sprites = (function () {
     R(x, 15, 12, 1, 3, '#fff3c4');
   });
 
+  /* ---------- Lock icon (level-locked buildings) ---------- */
+
+  S.icons.lock = make(16, function (x) {
+    // shackle
+    R(x, 4, 1, 8, 2, '#2a1c12');
+    R(x, 3, 2, 2, 6, '#2a1c12');
+    R(x, 11, 2, 2, 6, '#2a1c12');
+    R(x, 5, 2, 6, 1, '#f2c14e');
+    R(x, 4, 3, 1, 5, '#f2c14e');
+    R(x, 11, 3, 1, 5, '#f2c14e');
+    // body
+    R(x, 2, 7, 12, 8, '#2a1c12');
+    R(x, 3, 8, 10, 6, '#f2c14e');
+    R(x, 3, 8, 10, 1, '#ffe9a8');
+    R(x, 3, 13, 10, 1, '#b5821f');
+    // keyhole
+    R(x, 7, 9, 2, 2, '#2a1c12');
+    R(x, 7, 11, 2, 2, '#2a1c12');
+  });
+
   return S;
 })();
